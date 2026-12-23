@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// Pages load on demand (routes.tsx), so the first visit to one in a test file waits for its module. With
+// the whole suite running in parallel that can pass the default 1 second, so findBy and waitFor wait up to 3.
+configure({ asyncUtilTimeout: 3000 });
 
 afterEach(() => {
   cleanup();
