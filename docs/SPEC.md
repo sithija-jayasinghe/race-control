@@ -17,7 +17,7 @@ Teams now have several developers each running AI coding agents (Claude Code and
 | **Team lead** | A live view of the team's agents, rules that stop risky actions, approvals from their phone, a weekly summary |
 | **Developer** | Zero setup friction, no slowdown, and confidence their code and prompts aren't being collected |
 
-First real users: my own BuildFlow team (10 developers).
+First real user: me, on my own projects (see Week 5). Teams come after the public launch.
 
 ## 3. MVP scope
 
