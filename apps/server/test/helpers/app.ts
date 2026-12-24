@@ -1,6 +1,7 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../../src/app.ts';
 import type { Mailer } from '../../src/lib/mailer.ts';
+import type { PushSender } from '../../src/lib/push-sender.ts';
 import type { OAuthConfig } from '../../src/modules/auth/oauth.ts';
 import { TeamBus } from '../../src/lib/team-bus.ts';
 import { SESSION_COOKIE } from '../../src/plugins/auth.ts';
@@ -44,7 +45,7 @@ export type TestApp = {
 /** Held approvals wait this long in tests, unless a test asks for longer. */
 export const TEST_APPROVAL_WAIT_MS = 300;
 
-export async function createTestApp(options: { cookieSecure?: boolean; approvalWaitMs?: number; mailer?: Mailer; oauth?: OAuthConfig; logLines?: string[]; trustProxy?: number; webDist?: string } = {}): Promise<TestApp> {
+export async function createTestApp(options: { cookieSecure?: boolean; approvalWaitMs?: number; mailer?: Mailer; oauth?: OAuthConfig; push?: PushSender; logLines?: string[]; trustProxy?: number; webDist?: string } = {}): Promise<TestApp> {
   const { db, close: closeDb } = await createTestDb();
   const clock = createClock();
   const { mailer, sent } = createMemoryMailer();
@@ -54,6 +55,7 @@ export async function createTestApp(options: { cookieSecure?: boolean; approvalW
     bus,
     mailer: options.mailer ?? mailer,
     oauth: options.oauth,
+    push: options.push,
     webUrl: TEST_WEB_URL,
     publicUrl: TEST_PUBLIC_URL,
     cookieSecure: options.cookieSecure ?? false,

@@ -8,6 +8,7 @@ import type { Database } from './db/client.ts';
 import { registerErrorHandler, requestForLog } from './lib/errors.ts';
 import { TeamBus } from './lib/team-bus.ts';
 import type { Mailer } from './lib/mailer.ts';
+import type { PushSender } from './lib/push-sender.ts';
 import { ApprovalHub } from './modules/approvals/hub.ts';
 import { approvalRoutes } from './modules/approvals/routes.ts';
 import type { OAuthConfig } from './modules/auth/oauth.ts';
@@ -18,6 +19,7 @@ import { liveRoutes } from './modules/sessions/live.ts';
 import { sessionRoutes } from './modules/sessions/routes.ts';
 import { inviteRoutes } from './modules/invites/routes.ts';
 import { RuleCache } from './modules/rules/cache.ts';
+import { pushRoutes } from './modules/push/routes.ts';
 import { ruleRoutes } from './modules/rules/routes.ts';
 import { teamRoutes } from './modules/teams/routes.ts';
 import { tokenRoutes } from './modules/tokens/routes.ts';
@@ -47,6 +49,8 @@ export type AppDeps = {
   approvalWaitMs: number;
   /** GitHub and Google sign-in, when configured. */
   oauth: OAuthConfig;
+  /** Notifications on phones and browsers, when configured. */
+  push?: PushSender;
 };
 
 export type BuildAppOptions = Omit<AppDeps, 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'oauth'> & {
@@ -106,6 +110,7 @@ export async function buildApp({
   flagRoutes(app, deps);
   ruleRoutes(app, deps);
   approvalRoutes(app, deps);
+  pushRoutes(app, deps);
   liveRoutes(app, deps);
   if (webDist) await registerWeb(app, webDist);
 
