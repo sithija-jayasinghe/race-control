@@ -8,8 +8,9 @@ import {
   type TeamRadio,
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
-import { errorHeadline, hideHome, recordToolCall, redactSecrets } from '../../lib/redact.ts';
+import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
+import { shellWrites } from '../../lib/shell-writes.ts';
 import { findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
@@ -101,12 +102,22 @@ export type HookOutcome = {
   additionalContext?: string;
 };
 
+/** The raw command of a Bash call. Never stored. */
+function bashCommand(payload: HookPayload<'PreToolUse'>): string | null {
+  return payload.tool_name === 'Bash' && typeof payload.tool_input.command === 'string' ? payload.tool_input.command : null;
+}
+
 /** Checks a tool call against the team's rules. Matches on the raw command, which is never stored. */
-async function checkRules(deps: Pick<AppDeps, 'db' | 'rules'>, teamId: string, payload: HookPayload<'PreToolUse'>, target: string | null) {
+async function checkRules(
+  deps: Pick<AppDeps, 'db' | 'rules'>,
+  teamId: string,
+  payload: HookPayload<'PreToolUse'>,
+  target: string | null,
+  writes: string[],
+) {
   const rules = await deps.rules.get(deps.db, teamId);
   if (rules.length === 0) return { shadow: [] };
-  const command = payload.tool_name === 'Bash' && typeof payload.tool_input.command === 'string' ? payload.tool_input.command : null;
-  return evaluateRules(rules, { toolName: payload.tool_name, target, command });
+  return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), writes });
 }
 
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
@@ -170,8 +181,14 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const stored = toStoredEvent(event, payload, inRepo?.root ?? payload.cwd);
   const repoKey = stored.target ? (inRepo?.key ?? null) : null;
 
-  const evaluation: Evaluation =
-    event === 'PreToolUse' ? await checkRules(deps, auth.teamId, payload as HookPayload<'PreToolUse'>, stored.target) : { shadow: [] };
+  const toolCall = event === 'PreToolUse' ? (payload as HookPayload<'PreToolUse'>) : null;
+  const command = toolCall && bashCommand(toolCall);
+  const writes = command
+    ? recordWrites(shellWrites(command, { cwd: payload.cwd, root: inRepo?.root }), inRepo?.root ?? payload.cwd)
+    : [];
+  if (writes.length > 0) stored.payload.writes = writes;
+
+  const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, writes) : { shadow: [] };
   const rule = evaluation.enforced;
   // An allow rule answers nothing: Claude Code's own permission settings still apply.
   const decision: EventDecision = rule?.action === 'block' ? 'deny' : rule?.action === 'approve' ? 'pending' : 'none';

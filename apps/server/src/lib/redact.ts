@@ -193,6 +193,11 @@ export function recordToolCall(toolName: string, input: Record<string, unknown>,
   }
 }
 
+/** The files a shell command writes to, stored the way file tools' paths are: relative to `base`, redacted. */
+export function recordWrites(paths: string[], base: string | undefined): string[] {
+  return [...new Set(paths.map((path) => truncate(redactSecrets(displayPath(path, base)), 1000)))];
+}
+
 /** First line of a tool error ("Exit code 1"), redacted. The rest can contain output and paths. */
 export function errorHeadline(error: unknown): string | undefined {
   if (typeof error !== 'string') return undefined;
