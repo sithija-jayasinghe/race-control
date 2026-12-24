@@ -294,8 +294,9 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 - Not covered: how other people find the setup, the alerts and being watched. The write-up says so
 
 **Week 6 — Launch**
-- Deploy, a demo team with simulator data, README with a GIF, architecture diagram and the honest limitations
-- Write-up: "What I learned watching 10 developers' AI agents for a week"
+- A public demo team with simulator data (the site itself went live in Week 5), README with a GIF, architecture diagram and the honest limitations
+- Write-up: "I put my own AI agents under race control for a week"
+- Invite people to try it, and learn from the first real teams
 
 ## 10. Phase 2 ideas
 
