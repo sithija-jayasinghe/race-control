@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
     "simulate": "pnpm --filter @race-control/server run simulate",
+    "push:keys": "pnpm --silent --filter @race-control/server run push:keys",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "test": "vitest run",
