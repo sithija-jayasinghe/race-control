@@ -119,25 +119,28 @@ function TokensPanel({ teamId, myUserId, isLead }: { teamId: string; myUserId: s
         {create.data && (
           <div className="space-y-3 rounded-xl border border-flag-green/30 bg-flag-green/5 p-3">
             <p className="text-sm">
-              <span className="font-medium">{create.data.label}</span> is ready. Copy it now: it won't be shown again.
+              <span className="font-medium">{create.data.label}</span> is ready. Add this line to your shell profile, for example{' '}
+              <span className="font-mono text-xs">~/.zshrc</span>. Copy it now: it won't be shown again.
             </p>
-            <div className="flex items-center gap-2">
-              <input
-                readOnly
-                aria-label="New token"
-                value={create.data.token}
-                onFocus={(e) => e.currentTarget.select()}
-                className="h-9 min-w-0 flex-1 rounded-lg bg-black/30 px-2.5 font-mono text-xs outline-none"
-              />
-              <CopyButton text={create.data.token} label="token" />
-            </div>
-            <p className="text-xs text-muted-foreground">Then add it to your shell profile (for example ~/.zshrc):</p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-2.5 py-2 font-mono text-xs">
                 export RACE_CONTROL_TOKEN=rc_…
               </code>
               <CopyButton text={exportLine} label="export line" />
             </div>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer hover:text-foreground">Just the token</summary>
+              <div className="mt-2 flex items-center gap-2 text-foreground">
+                <input
+                  readOnly
+                  aria-label="New token"
+                  value={create.data.token}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="h-9 min-w-0 flex-1 rounded-lg bg-black/30 px-2.5 font-mono text-xs outline-none"
+                />
+                <CopyButton text={create.data.token} label="token" />
+              </div>
+            </details>
           </div>
         )}
 
