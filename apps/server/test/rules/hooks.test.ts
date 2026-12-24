@@ -1,4 +1,4 @@
-import { STARTER_RULES, type LiveMessage, type SessionTimeline } from '@race-control/shared';
+import { STARTER_RULES, type LiveMessage, type RulePreview, type RuleTestResult, type SessionTimeline } from '@race-control/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
@@ -175,5 +175,43 @@ describe('rules on PreToolUse', () => {
     expect((await editFile('.env')).body).toBe('');
     t.clock.advance(RULE_CACHE_MS);
     expect((await editFile('.env')).json()).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
+  });
+});
+
+describe('file rules on shell commands', () => {
+  const run = (command: string) => toolCall('Bash', { command });
+
+  it('blocks a command that writes a protected file', async () => {
+    await setRule('Never touch .env files', { mode: 'enforce' });
+
+    expect((await run("cd apps && printf 'A=1' >> web/.env.local")).json()).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'Blocked by team rule: Never touch .env files' },
+    });
+    expect((await lastEvent()).payloadRedacted).toMatchObject({ writes: ['apps/web/.env.local'] });
+    expect((await run('cat .env')).body).toBe('');
+  });
+
+  it('records what shadow rules would have caught', async () => {
+    expect((await run('f=db/migrations/1.sql; echo x > $f')).body).toBe('');
+
+    expect((await lastEvent()).payloadRedacted).toMatchObject({ shadow: [{ name: 'Migrations need a lead' }] });
+  });
+
+  it('stores the file paths redacted, and nothing when no file is written', async () => {
+    await run('echo x > notes/sk_live_51HxAbCdEfGhIjKl.txt');
+    expect((await lastEvent()).payloadRedacted).toMatchObject({ writes: ['notes/[REDACTED].txt'] });
+
+    await run('npm test 2>&1');
+    expect((await lastEvent()).payloadRedacted).not.toHaveProperty('writes');
+  });
+
+  it('shows in the test lane and the new-rule preview', async () => {
+    await run('echo x > db/migrations/1.sql');
+
+    const result = (await lead.request('POST', `/teams/${teamId}/rules/test`, { input: 'echo x > db/migrations/1.sql' })).json<RuleTestResult>();
+    const preview = (await lead.request('POST', `/teams/${teamId}/rules/preview`, { tool: 'Edit', pattern: 'db/**' })).json<RulePreview>();
+
+    expect(result.shadowIds).toHaveLength(1);
+    expect(preview).toEqual({ count: 1, examples: ['echo x > db/migrations/1.sql'] });
   });
 });
