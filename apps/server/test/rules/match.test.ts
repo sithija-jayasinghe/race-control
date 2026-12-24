@@ -175,3 +175,48 @@ describe('evaluateRules', () => {
     expect(evaluateRules([rule({ pattern: 'b.ts' })], edit('a.ts'))).toEqual({ shadow: [], enforced: undefined });
   });
 });
+
+describe('files a shell command writes', () => {
+  const shell = (command: string, ...writes: string[]) => ({ ...bash(command), writes });
+  const migrations = () => rule({ tool: 'Edit|Write', pattern: '**/migrations/**', action: 'approve' });
+
+  it('are covered by rules on any edit tool', () => {
+    const call = shell('echo A=1 > .env', '.env');
+
+    expect(ruleMatches(starter('Never touch .env files'), call)).toBe(true);
+    expect(ruleMatches(rule({ tool: 'Write', pattern: '.env' }), call)).toBe(true);
+    expect(ruleMatches(rule({ tool: '*', pattern: '**/.env' }), call)).toBe(true);
+    expect(ruleMatches(rule({ tool: 'Read', pattern: '.env' }), call)).toBe(false);
+    expect(ruleMatches(rule({ tool: 'Bash', pattern: '.env' }), call)).toBe(false);
+  });
+
+  it('cover a whole folder when the command acts on it', () => {
+    expect(ruleMatches(migrations(), shell('rm -rf db/migrations', 'db/migrations'))).toBe(true);
+    expect(ruleMatches(migrations(), shell('rm db/migrations.ts', 'db/migrations.ts'))).toBe(false);
+  });
+
+  it('let a block win over an allowed command', () => {
+    const block = starter('Never touch .env files');
+    const allow = rule({ tool: 'Bash', pattern: 'echo A=1 > .env', action: 'allow' });
+
+    expect(evaluateRules([allow, block], shell('echo A=1 > .env', '.env')).enforced).toBe(block);
+  });
+
+  it('need a lead even when the command is allowed by a wildcard', () => {
+    const approve = migrations();
+    const allow = rule({ tool: 'Bash', pattern: 'npm test*', action: 'allow' });
+
+    expect(evaluateRules([approve, allow], shell('npm test > db/migrations/1.sql', 'db/migrations/1.sql')).enforced).toBe(approve);
+  });
+
+  it('go through when exactly that command, or that file, is allowed', () => {
+    const approve = migrations();
+    const call = shell('rm db/migrations/1.sql', 'db/migrations/1.sql');
+    const command = rule({ tool: 'Bash', pattern: 'rm db/migrations/1.sql', action: 'allow' });
+    const file = rule({ tool: 'Edit|Write', pattern: 'db/migrations/1.sql', action: 'allow' });
+
+    expect(evaluateRules([approve, command], call).enforced).toBe(command);
+    expect(evaluateRules([approve, file], call).enforced).toBe(file);
+    expect(evaluateRules([approve, file], shell('rm db/migrations/*.sql', 'db/migrations/1.sql', 'db/migrations/2.sql')).enforced).toBe(approve);
+  });
+});
