@@ -13,7 +13,8 @@ services:
     # The free plan has no pre-deploy step, so migrations run on every start (already-applied ones are skipped).
     startCommand: cd apps/server && node scripts/migrate.ts && node src/index.ts
     healthCheckPath: /health
-    autoDeployTrigger: commit
+    # A merge to main goes live only once its CI checks pass.
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production
