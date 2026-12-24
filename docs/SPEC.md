@@ -17,7 +17,7 @@ Teams now have several developers each running AI coding agents (Claude Code and
 | **Team lead** | A live view of the team's agents, rules that stop risky actions, approvals from their phone, a weekly summary |
 | **Developer** | Zero setup friction, no slowdown, and confidence their code and prompts aren't being collected |
 
-First real users: my own BuildFlow team (10 developers).
+First real user: me, on my own projects (see Week 5). Teams come after the public launch.
 
 ## 3. MVP scope
 
@@ -287,12 +287,16 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 - Mobile-friendly approval screen
 
 **Week 5 — Real-world test**
-- Run it with the BuildFlow team for a week
+- Run it for a week on my own projects, with real Claude Code sessions and approvals from my phone. The planned 10-developer team trial wasn't possible
+- Test what needs two people (yellow flags, Team Radio) with a second account in the same repo
+- Load-test with the simulator, with the server's CPU limited like the free plan
 - Fix what breaks, measure added latency per hook (target: under 50 ms when no rule matches)
+- Not covered: how other people find the setup, the alerts and being watched. The write-up says so
 
 **Week 6 — Launch**
-- Deploy, a demo team with simulator data, README with a GIF, architecture diagram and the honest limitations
-- Write-up: "What I learned watching 10 developers' AI agents for a week"
+- A public demo team with simulator data (the site itself went live in Week 5), README with a GIF, architecture diagram and the honest limitations
+- Write-up: "I put my own AI agents under race control for a week"
+- Invite people to try it, and learn from the first real teams
 
 ## 10. Phase 2 ideas
 

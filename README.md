@@ -71,8 +71,8 @@ See [docs/SPEC.md](docs/SPEC.md) for the full design: data model, guardrail engi
 - [x] **Week 2 — Ingestion:** hook endpoints, secret redaction, session tracking and the simulator
 - [x] **Week 3 — Live dashboard:** WebSocket feed, team view, session timelines, yellow flags and Team Radio heads-ups
 - [x] **Week 4 — Guardrails and approvals:** rules engine with shadow mode, approval flow, "always allow" and mobile approval screen
-- [ ] **Week 5 — Real-world test:** a week of use with a real 10-developer team
-- [ ] **Week 6 — Launch:** deployment, public demo and write-up
+- [ ] **Week 5 — Real-world test:** a week of real use on my own projects, plus a load test
+- [ ] **Week 6 — Launch:** public demo and write-up
 
 ## Getting started
 
