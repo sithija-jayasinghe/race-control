@@ -96,7 +96,7 @@ function Step({ event, flagged, radio }: { event: TimelineEvent; flagged: boolea
         {event.detail && <span className="block truncate font-mono text-[11px] text-muted-foreground">{event.detail}</span>}
         {radio && (
           <span className="block truncate font-mono text-[11px] text-muted-foreground">
-            Heads-up: {radioNames(radio)} edited this file recently
+            Heads-up: {radioNames(radio)} edited {event.toolName === 'Bash' ? 'a file it writes' : 'this file'} recently
           </span>
         )}
       </span>
@@ -155,7 +155,8 @@ export function SessionPage() {
       .map((f) => f.target),
   );
   const isFlagged = (e: TimelineEvent) =>
-    e.type === 'PreToolUse' && EDITS.includes(e.toolName ?? '') && e.target !== null && flaggedFiles.has(e.target);
+    e.type === 'PreToolUse' &&
+    (e.writes?.some((file) => flaggedFiles.has(file)) || (EDITS.includes(e.toolName ?? '') && e.target !== null && flaggedFiles.has(e.target)));
   const events = timeline.data ? timelineSteps(mergeLive(timeline.data.events, liveEvents, sessionId)) : [];
   const failures = events.filter((e) => e.type === 'PostToolUseFailure').length;
 
