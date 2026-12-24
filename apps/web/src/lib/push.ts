@@ -78,10 +78,9 @@ export function useRenewPushDevice() {
   }, [on]);
 }
 
-/** Asks for permission and turns notifications on. Call it straight from a click, or iPhones refuse. */
-async function turnOn(publicKey: string) {
-  // Null or "default" means they closed the question; "denied" shows as blocked.
-  if ((await Notification.requestPermission()) !== 'granted') return;
+async function turnOn(publicKey: string, asked: Promise<NotificationPermission>) {
+  // "default" means they closed the question; "denied" shows as blocked.
+  if ((await asked) !== 'granted') return;
   await navigator.serviceWorker.register('/sw.js');
   const { pushManager } = await navigator.serviceWorker.ready;
   const old = await pushManager.getSubscription();
@@ -97,10 +96,17 @@ async function turnOff() {
   await subscription.unsubscribe();
 }
 
+/** Turns notifications on or off. Call `set` straight from a click: iPhones only ask for permission during one. */
 export function useSetPush() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ on, publicKey }: { on: boolean; publicKey: string }) => (on ? turnOn(publicKey) : turnOff()),
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: (change: () => Promise<void>) => change(),
     onSettled: () => queryClient.invalidateQueries({ queryKey: pushKey }),
   });
+  const set = (on: boolean, publicKey: string) => {
+    if (!on) return mutate(turnOff);
+    const asked = Notification.requestPermission();
+    mutate(() => turnOn(publicKey, asked));
+  };
+  return { set, isPending, error };
 }
