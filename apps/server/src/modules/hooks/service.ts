@@ -109,7 +109,7 @@ async function checkRules(deps: Pick<AppDeps, 'db' | 'rules'>, teamId: string, p
   return evaluateRules(rules, { toolName: payload.tool_name, target, command });
 }
 
-type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs'>;
+type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
 
 export type IngestOptions = {
   /** Aborts a held tool call when the agent hangs up. */

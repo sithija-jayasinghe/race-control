@@ -30,6 +30,13 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...required, GOOGLE_CLIENT_ID: 'id' })).toThrow('set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
   });
 
+  it('takes the notification keys as a pair, and only if they look like keys', () => {
+    const keys = { VAPID_PUBLIC_KEY: 'B'.repeat(87), VAPID_PRIVATE_KEY: 'k'.repeat(43) };
+    expect(loadEnv({ ...required, ...keys })).toMatchObject(keys);
+    expect(() => loadEnv({ ...required, VAPID_PUBLIC_KEY: keys.VAPID_PUBLIC_KEY })).toThrow('set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY');
+    expect(() => loadEnv({ ...required, ...keys, VAPID_PRIVATE_KEY: 'too-short' })).toThrow('Invalid environment variables: VAPID_PRIVATE_KEY');
+  });
+
   it("uses Render's site address for both URLs, unless they're set", () => {
     const render = { ...required, RENDER_EXTERNAL_URL: 'https://race-control.onrender.com' };
     expect(loadEnv(render)).toMatchObject({ WEB_URL: 'https://race-control.onrender.com', PUBLIC_URL: 'https://race-control.onrender.com' });

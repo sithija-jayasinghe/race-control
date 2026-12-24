@@ -33,6 +33,10 @@ const envSchema = z.object({
   GITHUB_CLIENT_SECRET: optional,
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
+  // Notifications when an approval is waiting: on only when both keys are set. The public one is given to
+  // browsers. Make a pair with `pnpm push:keys`; changing it later turns every device's notifications off.
+  VAPID_PUBLIC_KEY: optional.refine((key) => !key || /^[A-Za-z0-9_-]{87}$/.test(key)),
+  VAPID_PRIVATE_KEY: optional.refine((key) => !key || /^[A-Za-z0-9_-]{43}$/.test(key)),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -58,6 +62,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   for (const [id, secret] of [
     ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
     ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'],
   ] as const) {
     if (Boolean(env[id]) !== Boolean(env[secret])) throw new Error(`Invalid environment variables: set both ${id} and ${secret}, or neither`);
   }

@@ -32,6 +32,8 @@ describe('serving the web app', () => {
     writeFileSync(join(dist, 'index.html'), INDEX);
     writeFileSync(join(dist, 'assets', 'index-abc123.js'), 'console.log(1)');
     writeFileSync(join(dist, 'favicon.svg'), '<svg/>');
+    writeFileSync(join(dist, 'sw.js'), 'self');
+    writeFileSync(join(dist, 'manifest.webmanifest'), '{}');
     t = await createTestApp({ webDist: dist });
   });
 
@@ -41,6 +43,14 @@ describe('serving the web app', () => {
   });
 
   const get = (url: string) => t.app.inject({ method: 'GET', url });
+
+  it('serves the notification script from the top, so it covers every page, and never lets it go stale', async () => {
+    const script = await get('/sw.js');
+    expect(script.body).toBe('self');
+    expect(script.headers['content-type']).toContain('javascript');
+    expect(script.headers['cache-control']).toBe('no-cache');
+    expect((await get('/manifest.webmanifest')).headers['content-type']).toContain('application/manifest+json');
+  });
 
   it.each(['/', '/sign-in', '/auth/verify', '/t/abc/approvals/xyz', '/teams', '/me'])('serves index.html for %s', async (url) => {
     const response = await get(url);

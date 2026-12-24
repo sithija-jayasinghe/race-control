@@ -87,14 +87,18 @@ export async function findOrCreateProviderUser(
 export async function insertAuthSession(
   db: DbOrTx,
   values: { userId: string; tokenHash: string; expiresAt: Date; now: Date },
-) {
-  await db.insert(authSessions).values({
-    userId: values.userId,
-    tokenHash: values.tokenHash,
-    expiresAt: values.expiresAt,
-    lastSeenAt: values.now,
-    createdAt: values.now,
-  });
+): Promise<string> {
+  const [row] = await db
+    .insert(authSessions)
+    .values({
+      userId: values.userId,
+      tokenHash: values.tokenHash,
+      expiresAt: values.expiresAt,
+      lastSeenAt: values.now,
+      createdAt: values.now,
+    })
+    .returning({ id: authSessions.id });
+  return row!.id;
 }
 
 export async function findSessionByTokenHash(db: DbOrTx, tokenHash: string, now: Date) {

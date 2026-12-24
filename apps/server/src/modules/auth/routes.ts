@@ -66,7 +66,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps) {
       config: { rateLimit: { max: 20, timeWindow: '15 minutes' } },
     },
     async (request, reply) => {
-      const result = await verifyMagicLink(deps, request.body.token);
+      const result = await verifyMagicLink(deps, request.body.token, request.authSessionId);
       if (!result) {
         return reply.code(400).send({ error: 'invalid_or_expired_link' });
       }
@@ -123,7 +123,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps) {
       if (!code || !state || !verifier || cookieProvider !== provider || request.query.state !== state) return failed('expired');
 
       try {
-        const result = await signInWithProvider(deps, provider, { code, verifier, redirectUri: redirectUri(provider) });
+        const result = await signInWithProvider(deps, provider, { code, verifier, redirectUri: redirectUri(provider) }, request.authSessionId);
         if (result === 'no_verified_email') return failed('no_verified_email');
         reply.setCookie(SESSION_COOKIE, result.sessionToken, { ...cookieOptions, maxAge: SESSION_TTL_MS / 1000 });
         return reply.redirect(toWeb(safeNext(Buffer.from(next ?? '', 'base64url').toString())));

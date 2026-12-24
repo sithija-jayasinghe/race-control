@@ -10,7 +10,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
-    "simulate": "node --env-file-if-exists=../../.env scripts/simulate.ts"
+    "simulate": "node --env-file-if-exists=../../.env scripts/simulate.ts",
+    "push:keys": "node scripts/push-keys.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -22,6 +23,7 @@
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
     "postgres": "^4.3.0",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

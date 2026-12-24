@@ -274,6 +274,27 @@ export const authSessions = pgTable(
   (t) => [index('auth_sessions_user_idx').on(t.userId)],
 );
 
+// Phones and browsers that get a notification when an approval is waiting. A device belongs to a login, so
+// signing out stops its notifications. Who is a lead of which team is looked up when sending.
+export const pushDevices = pgTable(
+  'push_devices',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    authSessionId: uuid('auth_session_id')
+      .notNull()
+      .references(() => authSessions.id, { onDelete: 'cascade' }),
+    // The address the browser's push service gave this device. One browser, one row.
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('push_devices_user_idx').on(t.userId), index('push_devices_auth_session_idx').on(t.authSessionId)],
+);
+
 // Invite links (SPEC section 3). Reusable until they expire or a lead revokes them.
 export const invites = pgTable(
   'invites',

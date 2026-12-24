@@ -30,6 +30,7 @@ describe('migration', () => {
       'invites',
       'login_tokens',
       'memberships',
+      'push_devices',
       'rules',
       'sessions',
       'teams',

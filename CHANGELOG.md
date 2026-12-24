@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Notifications for approvals:** leads can have their phone or browser tell them when an agent is waiting, even with Race Control closed. Turn it on in Settings or on the Approvals page, on each device. On an iPhone, add Race Control to the Home Screen first. Whoever runs the server has to set two new variables, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (`pnpm push:keys` makes them).
+- An app icon, so Race Control can go on a phone's Home Screen.
+
+### Fixed
+- After creating a token, the main copy button now copies the whole `export` line. The token alone is under "Just the token".
+- Signing in over an existing login now ends the old one, instead of leaving it valid for up to 30 days.
+
 ## [0.1.0] - 2026-12-24
 
 The first version: a live view of a team's Claude Code agents, rules that stop or hold risky actions, and approvals from a phone.

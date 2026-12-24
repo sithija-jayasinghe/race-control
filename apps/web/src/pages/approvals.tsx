@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { AppShell } from '@/components/app-shell';
 import { agentName, AllowNote, approvalOutcome, Countdown, DecideButtons } from '@/components/approval-card';
+import { NotifyStrip } from '@/components/notifications';
 import { Panel } from '@/components/panel';
 import { approvalVerb, approvalWho, useApproval, useApprovals, useDecide, waitingApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/utils';
@@ -79,6 +80,7 @@ export function ApprovalsPage() {
     <AppShell team={team} teams={me.teams} active="approvals" userEmail={me.user.email}>
       <div className="mx-auto max-w-4xl space-y-4">
         <h1 className="broadcast text-2xl">Approvals</h1>
+        {canDecide && <NotifyStrip />}
         <Panel title="Pit lane" aside={<span className="font-mono text-[11px] text-muted-foreground">{waiting.length}</span>}>
           {approvals.isPending && (
             <div role="status" className="space-y-3 p-4">

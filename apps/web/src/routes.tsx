@@ -5,6 +5,7 @@ import { FullScreen } from '@/components/full-screen';
 import { StartLights } from '@/components/start-lights';
 import { rememberNextPath, useMe } from '@/lib/auth';
 import { useLiveTeam, type LiveStatus } from '@/lib/live';
+import { useRenewPushDevice } from '@/lib/push';
 import { SignInPage } from '@/pages/sign-in';
 
 /**
@@ -83,6 +84,7 @@ function TeamLayout() {
 /** One live connection for all of a team's pages. */
 function TeamLive({ me, team }: { me: MeResponse; team: MyTeam }) {
   const live = useLiveTeam(team.id);
+  useRenewPushDevice();
   return <Outlet context={{ me, team, live } satisfies TeamContext} />;
 }
 

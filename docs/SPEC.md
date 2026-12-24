@@ -178,6 +178,7 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 
 - The held event is recorded with the decision `pending`, and the approval goes out on the team's live channel straight away, so the Pit wall shows the pit lane card and the agent's driver turns blue (`PIT`).
 - Every member can see approvals; only leads decide. The first answer wins: a second lead, or an answer after the wait ran out, gets `409 already_decided`.
+- Leads can turn on notifications per device (Web Push). When an agent starts waiting, each of the team's current leads gets one on every device they're signed in on, and tapping it opens the approval. It carries only the person's name, the redacted action and the repo. Sending never delays or changes the agent's answer. Notifications are off unless the server has a VAPID key pair. iPhones need the app on the Home Screen first.
 - Approve answers `allow` ("Approved by a team lead in Race Control (team rule: …)"); deny answers `deny` ("Denied by a team lead …"). The developer's own deny and ask permission rules still apply after an `allow`. Reasons reach the agent, so they never include a person's name.
 - The event is updated to `allow` or `deny`, and the timeline step says who decided ("Approved by Sam, rule: …").
 - If the agent hangs up (the developer pressed Esc, or the hook timed out), the approval expires at once.
@@ -208,6 +209,7 @@ The simulator's Demo team enforces the `.env` and migration rules, so its race s
 - **Invites** are reusable links that expire after 7 days and can be revoked by a lead. Like magic links, the token sits in the URL fragment and only its hash is stored. A team always keeps at least one lead.
 - **Rate limit** the ingest endpoints per token.
 - **Live channel** (`GET /teams/:teamId/live`, WebSocket): only signed-in members of the team, and only from the dashboard's own origin (`WEB_URL`), because browsers send cookies on WebSocket handshakes from any site. Each team is its own channel inside the server, and only redacted metadata is sent.
+- **Notification addresses** come from the browser, and the server sends requests to them, so only the known push services (Google, Apple, Mozilla, Microsoft) are accepted. A device belongs to a login: signing out removes it.
 - **Agent-to-agent text is untrusted.** Anything Race Control puts into an agent's context (Team Radio) could be used for prompt injection. Heads-ups are built by the server from stored metadata (who, which file, when, which agent), never from free text another agent wrote. Free-text notes (Phase 2) are length-limited, redacted, clearly labelled as information rather than instructions, and a lead can turn them off.
 
 ## 7. Data model
@@ -232,6 +234,7 @@ invites(id, team_id, token_hash, role, created_by, expires_at, revoked_at, creat
 auth_identities(id, user_id, provider: email|github|google, provider_user_id, email, created_at)
 login_tokens(id, email, token_hash, expires_at, used_at, created_at)        -- magic links
 auth_sessions(id, user_id, token_hash, expires_at, last_seen_at, created_at) -- login cookies
+push_devices(id, user_id, auth_session_id, endpoint, p256dh, auth, created_at) -- approval notifications
 ```
 
 - `sessions.agent_session_id` is the agent's own session id (Claude Code's `session_id`). It is unique per team and agent.
