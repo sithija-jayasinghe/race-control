@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 The first version: a live view of a team's Claude Code agents, rules that stop or hold risky actions, and approvals from a phone.
 
 ### Added
@@ -40,3 +42,6 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Works with Claude Code only.
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
+
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sithija-jayasinghe/race-control/releases/tag/v0.1.0
