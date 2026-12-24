@@ -5,6 +5,7 @@ import { useLocation } from 'react-router';
 import { AppShell } from '@/components/app-shell';
 import { ConnectPanel } from '@/components/connect-panel';
 import { CopyButton } from '@/components/copy-button';
+import { NotificationsPanel } from '@/components/notifications';
 import { Panel } from '@/components/panel';
 import { ApiError } from '@/lib/api';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
@@ -212,7 +213,11 @@ export function SettingsPage() {
             <TokensPanel teamId={team.id} myUserId={me.user.id} isLead={team.role === 'lead'} />
             <ConnectPanel teamId={team.id} myUserId={me.user.id} />
           </div>
-          <AppearancePanel />
+          <div className="min-w-0 space-y-4">
+            {/* Only leads are notified: only they can answer. */}
+            {team.role === 'lead' && <NotificationsPanel />}
+            <AppearancePanel />
+          </div>
         </div>
       </div>
     </AppShell>
