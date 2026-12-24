@@ -1,3 +1,4 @@
+import type { MissedRule } from '@race-control/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions, users } from '../../db/schema.ts';
@@ -107,10 +108,10 @@ function radioFrom(payload: unknown): string[] | null {
   return radio.about.map((p) => p.name).filter((name): name is string => typeof name === 'string');
 }
 
-/** The files a shell command on this step writes. */
-function writesFrom(payload: unknown): { writes?: string[] } {
-  const { writes } = (payload ?? {}) as { writes?: unknown };
-  return Array.isArray(writes) ? { writes: writes.filter((path) => typeof path === 'string') } : {};
+/** The files a shell command on this step writes, and the rules it got past. */
+function filesFrom(payload: unknown): { writes?: string[]; missed?: MissedRule[] } {
+  const { writes, missed } = (payload ?? {}) as { writes?: string[]; missed?: MissedRule[] };
+  return { ...(writes ? { writes } : {}), ...(missed ? { missed } : {}) };
 }
 
 /** One session's events, oldest first: the latest `limit`, and whether older ones were left out. */
@@ -135,6 +136,6 @@ export async function listSessionEvents(db: DbOrTx, teamId: string, sessionId: s
   const kept = rows.slice(0, limit).reverse();
   return {
     truncated,
-    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...writesFrom(payload) })),
+    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...filesFrom(payload) })),
   };
 }

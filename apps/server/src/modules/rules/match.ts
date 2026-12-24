@@ -159,3 +159,24 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   const approve = enforced.find((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
   return { shadow, enforced: approve ?? allows[0] };
 }
+
+/**
+ * The block and approve rules on files a finished shell command changed, with the first file each covers.
+ * `expected` are the files the rules were already checked on before it ran.
+ */
+export function rulesOnChanges<R extends MatchableRule>(rules: R[], changed: string[], expected: string[]): Array<{ rule: R; file: string }> {
+  const known = expected.map((path) => posix.normalize(path));
+  const files = changed
+    .map((path) => posix.normalize(path))
+    .filter((path) => !known.some((k) => k === path || path.startsWith(`${k}/`) || wildcardMatch(k, path, true)))
+    .map((text) => ({ text, path: true, tools: EDIT_TOOLS }));
+  const live = rules.filter((rule) => rule.enabled);
+  const allows = live.filter((rule) => rule.action === 'allow' && rule.mode === 'enforce');
+  return live
+    .filter((rule) => rule.action !== 'allow')
+    .sort(oldestFirst)
+    .flatMap((rule) => {
+      const file = files.find((f) => covers(rule, f) && !(rule.action === 'approve' && allows.some((allow) => covers(allow, f))));
+      return file ? [{ rule, file: file.text }] : [];
+    });
+}

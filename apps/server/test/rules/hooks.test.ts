@@ -215,3 +215,83 @@ describe('file rules on shell commands', () => {
     expect(preview).toEqual({ count: 1, examples: ['echo x > db/migrations/1.sql'] });
   });
 });
+
+describe('files a shell command changed after all', () => {
+  /** A command, and what Claude Code reported it changed. */
+  async function ran(command: string, bashEditDiff: Record<string, unknown> | undefined, id = 'toolu_1') {
+    const call = {
+      session_id: 's1',
+      cwd: '/Users/someone/code/api',
+      tool_name: 'Bash',
+      tool_use_id: id,
+      tool_input: { command },
+    };
+    const send = (event: string, extra = {}) =>
+      t.app.inject({
+        method: 'POST',
+        url: `/hooks/${event}`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { ...call, hook_event_name: event, ...extra },
+      });
+    await send('PreToolUse');
+    t.clock.advance(1000);
+    const response = await send('PostToolUse', { tool_response: { stdout: 'secret output', bashEditDiff } });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toBe('');
+    return lastEvent();
+  }
+  const migration = '/Users/someone/code/api/db/migrations/1.sql';
+  const diff = {
+    changedFiles: ['/Users/someone/code/api/README.md', migration],
+    files: [{ filePath: migration, hunks: [{ lines: ['+select private_data;'] }] }],
+    moreFiles: 0,
+  };
+
+  it('reports a live rule the command got past, on the dashboard and the timeline', async () => {
+    await setRule('Migrations need a lead', { mode: 'enforce' });
+    const live: LiveMessage[] = [];
+    t.bus.subscribe(teamId, (m) => live.push(m));
+
+    const event = await ran('python3 fix.py', diff);
+
+    const missed = [{ rule: 'Migrations need a lead', file: 'db/migrations/1.sql' }];
+    expect(event.payloadRedacted).toMatchObject({ missed });
+    expect(live.filter((m) => m.type === 'event').at(-1)).toMatchObject({ event: { type: 'PostToolUse', missed } });
+    const timeline = (await lead.request('GET', `/teams/${teamId}/sessions/${event.sessionId}`)).json<SessionTimeline>();
+    expect(timeline.events.at(-1)).toMatchObject({ missed });
+    // Neither the output nor the diff is kept.
+    expect(JSON.stringify(await t.db.select().from(schema.events))).not.toMatch(/secret output|private_data/);
+  });
+
+  it('records shadow rules as usual', async () => {
+    const event = await ran('python3 fix.py', diff);
+
+    expect(event.payloadRedacted).toMatchObject({ shadow: [{ name: 'Migrations need a lead' }] });
+    expect(event.payloadRedacted).not.toHaveProperty('missed');
+  });
+
+  it("doesn't repeat what was already checked before the command ran", async () => {
+    const event = await ran('rm -rf db/migrations', { changedFiles: [migration] });
+
+    expect(event.payloadRedacted).not.toHaveProperty('shadow');
+  });
+
+  it.each([
+    ['no list', undefined],
+    ['an unexpected shape', { changedFiles: 'all of them' }],
+    ['a list mixed with another command', { ...diff, shared: true }],
+    ['an incomplete list', { ...diff, unavailable: true }],
+    ['a Git command that moved the working tree', { ...diff, skipped: true }],
+  ])('says nothing with %s', async (_, bashEditDiff) => {
+    await setRule('Migrations need a lead', { mode: 'enforce' });
+
+    expect((await ran('python3 fix.py', bashEditDiff)).payloadRedacted).not.toHaveProperty('missed');
+  });
+
+  it('respects an allow rule for that file', async () => {
+    await setRule('Migrations need a lead', { mode: 'enforce' });
+    await t.db.insert(schema.rules).values({ teamId, name: 'ok', tool: 'Edit', pattern: 'db/migrations/1.sql', action: 'allow', mode: 'enforce' });
+
+    expect((await ran('python3 fix.py', diff)).payloadRedacted).not.toHaveProperty('missed');
+  });
+});

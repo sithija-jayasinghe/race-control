@@ -1,7 +1,9 @@
 import {
+  bashChangesSchema,
   type EventDecision,
   type HookPayload,
   type IngestedHookEvent,
+  type MissedRule,
   type SessionStatus,
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
@@ -12,7 +14,7 @@ import { editedFiles, findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
 import { findTeamRadio, radioMessage, radioName } from '../radio/service.ts';
-import { evaluateRules, type Evaluation } from '../rules/match.ts';
+import { evaluateRules, rulesOnChanges, type Evaluation } from '../rules/match.ts';
 import { findSessionView, serializeSession } from '../sessions/repo.ts';
 import type { DevTokenAuth } from '../tokens/service.ts';
 import * as repo from './repo.ts';
@@ -114,6 +116,37 @@ async function checkRules(
   return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), writes });
 }
 
+/**
+ * The rules that cover files a finished shell command changed, but weren't checked before it ran: a script
+ * that writes files itself, or a path that couldn't be read from the command. It's too late to stop, so live
+ * rules are only reported, and shadow rules recorded as usual.
+ */
+async function checkChanges(
+  deps: Pick<AppDeps, 'db' | 'rules'>,
+  teamId: string,
+  payload: HookPayload<'PostToolUse'>,
+  base: string | undefined,
+): Promise<{ missed: MissedRule[]; shadow: Evaluation['shadow'] }> {
+  const none = { missed: [], shadow: [] };
+  if (payload.tool_name !== 'Bash') return none;
+  const diff = bashChangesSchema.safeParse(payload.tool_response).data?.bashEditDiff;
+  // Without a clean list there's no telling what this command did, so say nothing.
+  if (!diff || diff.changedFiles.length === 0 || diff.unavailable || diff.skipped || diff.shared) return none;
+  const rules = await deps.rules.get(deps.db, teamId);
+  if (rules.length === 0) return none;
+
+  const before = payload.tool_use_id
+    ? await repo.findToolCall(deps.db, teamId, payload.session_id, clean(payload.tool_use_id, 200)!)
+    : undefined;
+  // A lead let the whole command through.
+  if (before?.decision === 'allow') return none;
+  const found = rulesOnChanges(rules, recordWrites(diff.changedFiles, base), before?.writes ?? []);
+  return {
+    missed: found.filter(({ rule }) => rule.mode === 'enforce').map(({ rule, file }) => ({ rule: rule.name, file })),
+    shadow: found.filter(({ rule }) => rule.mode === 'shadow').map(({ rule }) => rule),
+  };
+}
+
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
 
 export type IngestOptions = {
@@ -183,6 +216,13 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   if (writes.length > 0) stored.payload.writes = writes;
 
   const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, writes) : { shadow: [] };
+  let missed: MissedRule[] = [];
+  if (event === 'PostToolUse') {
+    const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd);
+    evaluation.shadow = changes.shadow;
+    missed = changes.missed;
+    if (missed.length > 0) stored.payload.missed = missed;
+  }
   const rule = evaluation.enforced;
   // An allow rule answers nothing: Claude Code's own permission settings still apply.
   const decision: EventDecision = rule?.action === 'block' ? 'deny' : rule?.action === 'approve' ? 'pending' : 'none';
@@ -246,6 +286,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
         target: stored.target,
         summary: stored.summary,
         ...(writes.length > 0 ? { writes } : {}),
+        ...(missed.length > 0 ? { missed } : {}),
         decision,
         createdAt: now.toISOString(),
       },

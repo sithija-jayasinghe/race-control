@@ -27,6 +27,10 @@ export const hookSetupSchema = z.object({
 });
 export type HookSetup = z.infer<typeof hookSetupSchema>;
 
+/** A live rule on a file that a shell command changed without the rule being checked first. */
+export const missedRuleSchema = z.object({ rule: z.string(), file: z.string() });
+export type MissedRule = z.infer<typeof missedRuleSchema>;
+
 /** One recorded hook event, as the live feed and timelines show it. Only redacted metadata. */
 export const liveEventSchema = z.object({
   id: z.uuid(),
@@ -37,6 +41,8 @@ export const liveEventSchema = z.object({
   target: z.string().nullable(),
   /** The files a shell command writes, when it writes any. */
   writes: z.array(z.string()).optional(),
+  /** On a finished shell command: the rules it got past. */
+  missed: z.array(missedRuleSchema).optional(),
   summary: z.string().nullable(),
   decision: eventDecisionSchema,
   createdAt: z.iso.datetime(),

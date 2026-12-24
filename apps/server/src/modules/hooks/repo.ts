@@ -1,5 +1,5 @@
 import type { EventDecision, SessionStatus } from '@race-control/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions } from '../../db/schema.ts';
 import type { RepoContext } from '../../lib/repo.ts';
@@ -69,6 +69,27 @@ export async function upsertSession(
     .returning({ id: sessions.id });
   if (!row) throw new Error('session upsert returned nothing');
   return row.id;
+}
+
+/** What was decided about a tool call before it ran, and the files it was expected to write. */
+export async function findToolCall(db: DbOrTx, teamId: string, agentSessionId: string, toolUseId: string) {
+  const [row] = await db
+    .select({ decision: events.decision, writes: sql<string[] | null>`${events.payloadRedacted} -> 'writes'` })
+    .from(events)
+    .innerJoin(sessions, and(eq(sessions.teamId, events.teamId), eq(sessions.id, events.sessionId)))
+    .where(
+      and(
+        eq(events.teamId, teamId),
+        eq(sessions.teamId, teamId),
+        eq(sessions.agent, 'claude_code'),
+        eq(sessions.agentSessionId, agentSessionId),
+        eq(events.type, 'PreToolUse'),
+        sql`${events.payloadRedacted} ->> 'tool_use_id' = ${toolUseId}`,
+      ),
+    )
+    .orderBy(desc(events.createdAt))
+    .limit(1);
+  return row;
 }
 
 export async function insertEvent(
