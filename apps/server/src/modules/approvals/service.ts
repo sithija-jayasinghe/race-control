@@ -2,10 +2,11 @@ import { alwaysAllowPattern, MAX_RULES, type Approval, type ApprovalDecision, ty
 import type { AppDeps } from '../../app.ts';
 import type { DbOrTx } from '../../db/client.ts';
 import type { TeamAuth } from '../../plugins/team-access.ts';
+import { notifyLeads } from '../push/service.ts';
 import { countRules, findRuleTool, insertRule } from '../rules/repo.ts';
 import { findApproval, serializeApproval, settleApproval, updateEventOutcome } from './repo.ts';
 
-type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'approvals' | 'approvalWaitMs' | 'rules'>;
+type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'approvals' | 'approvalWaitMs' | 'rules' | 'push'>;
 
 function waitText(ms: number) {
   const minutes = Math.round(ms / 60_000);
@@ -31,7 +32,9 @@ export async function holdForApproval(
   call: { teamId: string; approvalId: string; ruleName: string; signal?: AbortSignal },
 ): Promise<{ decision: 'allow' | 'deny'; reason: string }> {
   const { teamId, approvalId } = call;
-  await publishApproval(deps, teamId, approvalId);
+  const approval = await publishApproval(deps, teamId, approvalId);
+  // Not awaited: a lead may answer from the dashboard before every phone has been reached.
+  if (approval) void notifyLeads(deps, teamId, approval);
   const reason = await deps.approvals.wait(approvalId, deps.approvalWaitMs, call.signal);
   // Whatever woke us, the database has the answer. Expiring only counts if nobody decided first.
   if (reason !== 'woken' && (await settleApproval(deps.db, teamId, approvalId, 'expired', null, deps.now()))) {
