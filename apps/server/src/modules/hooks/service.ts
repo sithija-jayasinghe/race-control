@@ -1,17 +1,14 @@
 import {
-  EDIT_TOOLS,
-  TEAM_RADIO_TOOLS,
   type EventDecision,
   type HookPayload,
   type IngestedHookEvent,
   type SessionStatus,
-  type TeamRadio,
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
 import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
 import { shellWrites } from '../../lib/shell-writes.ts';
-import { findYellowFlags } from '../flags/repo.ts';
+import { editedFiles, findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
 import { findTeamRadio, radioMessage, radioName } from '../radio/service.ts';
@@ -91,9 +88,6 @@ function toStoredEvent<E extends IngestedHookEvent>(event: E, payload: HookPaylo
 function compact(value: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
 }
-
-const editTools: readonly string[] = EDIT_TOOLS;
-const radioTools: readonly string[] = TEAM_RADIO_TOOLS;
 
 /** What the hook replies with, beyond "no decision". */
 export type HookOutcome = {
@@ -198,6 +192,9 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     stored.payload.shadow = evaluation.shadow.map((r) => ({ id: r.id, name: r.name, action: r.action }));
   }
 
+  // A blocked call never touches its files, so it raises no flag and needs no heads-up.
+  const edited = toolCall && decision !== 'deny' ? editedFiles({ toolName: stored.toolName, target: stored.target, writes }) : [];
+
   const ids = await deps.db.transaction(async (tx) => {
     const sessionId = await repo.upsertSession(tx, {
       teamId: auth.teamId,
@@ -211,12 +208,13 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
       now,
     });
     // Team Radio: the heads-up is decided before the event is saved, so the event records that it carried one.
-    let about: TeamRadio['about'] = [];
-    // A blocked call never touches the file, so it needs no heads-up.
-    if (event === 'PreToolUse' && decision !== 'deny' && stored.target && repoKey && radioTools.includes(stored.toolName ?? '')) {
-      about = await findTeamRadio(tx, { teamId: auth.teamId, userId: auth.userId, sessionId, repoKey, target: stored.target, now });
-      if (about.length > 0) stored.payload.radio = { about: about.map((d) => ({ userId: d.userId, name: radioName(d) })) };
-    }
+    // Reads get one too: Claude Code reads a file before editing it.
+    const targets = stored.toolName === 'Read' && stored.target ? [stored.target] : edited;
+    const radio =
+      toolCall && decision !== 'deny' && repoKey
+        ? await findTeamRadio(tx, { teamId: auth.teamId, userId: auth.userId, sessionId, repoKey, targets, now })
+        : null;
+    if (radio) stored.payload.radio = { target: radio.target, about: radio.about.map((d) => ({ userId: d.userId, name: radioName(d) })) };
     const eventId = await repo.insertEvent(tx, {
       teamId: auth.teamId,
       sessionId,
@@ -231,7 +229,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     });
     const approvalId =
       rule && decision === 'pending' ? await insertApproval(tx, { teamId: auth.teamId, sessionId, eventId, ruleId: rule.id, now }) : null;
-    return { sessionId, eventId, about, approvalId };
+    return { sessionId, eventId, radio, approvalId };
   });
 
   // Tell the team's dashboards, after the data is saved. Only redacted metadata goes out.
@@ -247,6 +245,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
         toolName: stored.toolName,
         target: stored.target,
         summary: stored.summary,
+        ...(writes.length > 0 ? { writes } : {}),
         decision,
         createdAt: now.toISOString(),
       },
@@ -254,25 +253,26 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   publishEvent(decision);
 
   // An edit may raise or extend a yellow flag on that file.
-  if (event === 'PreToolUse' && decision !== 'deny' && stored.target && repoKey && editTools.includes(stored.toolName ?? '')) {
-    const [flag] = await findYellowFlags(deps.db, auth.teamId, now, { repoKey, target: stored.target });
-    if (flag) deps.bus.publish(auth.teamId, { type: 'flag', flag });
+  if (edited.length > 0 && repoKey) {
+    for (const flag of await findYellowFlags(deps.db, auth.teamId, now, { repoKey, targets: edited })) {
+      deps.bus.publish(auth.teamId, { type: 'flag', flag });
+    }
   }
 
   let additionalContext: string | undefined;
-  if (ids.about.length > 0 && stored.target && inRepo) {
+  if (ids.radio && inRepo) {
     deps.bus.publish(auth.teamId, {
       type: 'radio',
       radio: {
         eventId: ids.eventId,
         sessionId: ids.sessionId,
         repoName: inRepo.name,
-        target: stored.target,
-        about: ids.about,
+        target: ids.radio.target,
+        about: ids.radio.about,
         createdAt: now.toISOString(),
       },
     });
-    additionalContext = radioMessage(ids.about, stored.target, now);
+    additionalContext = radioMessage(ids.radio.about, ids.radio.target, now);
   }
 
   if (!rule || rule.action === 'allow') return { additionalContext };

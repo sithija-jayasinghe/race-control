@@ -25,6 +25,16 @@ function toolCall(token: string, session: string, tool: string, file: string, re
   });
 }
 
+/** A shell command from an agent working in `~/code/api`. */
+function shell(token: string, session: string, command: string) {
+  return t.app.inject({
+    method: 'POST',
+    url: '/hooks/PreToolUse',
+    headers: { authorization: `Bearer ${token}` },
+    payload: { hook_event_name: 'PreToolUse', session_id: session, cwd: '/Users/someone/code/api', tool_name: 'Bash', tool_input: { command } },
+  });
+}
+
 const flags = async (user: SignedInUser = lead) => (await user.request('GET', `/teams/${teamId}/flags`)).json<YellowFlag[]>();
 
 beforeEach(async () => {
@@ -54,6 +64,18 @@ describe('GET /teams/:teamId/flags', () => {
     // Most recent first, and the flag lasts until the older edit leaves the window.
     expect(flag!.drivers.map((d) => d.userEmail)).toEqual(['dev@example.test', 'lead@example.test']);
     expect(flag!.expiresAt).toBe(new Date(Date.parse('2026-10-28T09:00:00Z') + YELLOW_FLAG_WINDOW_MS).toISOString());
+  });
+
+  it('counts files edited from the shell', async () => {
+    const live: LiveMessage[] = [];
+    t.bus.subscribe(teamId, (m) => live.push(m));
+    await toolCall(leadToken, 'a', 'Edit', 'src/app.ts');
+    await shell(devToken, 'b', "sed -i '' 's/a/b/' src/app.ts src/other.ts");
+    await shell(leadToken, 'a', 'cat src/other.ts; rm src/other.ts /tmp/x src/*.js');
+    await shell(devToken, 'b', 'rm /tmp/x src/*.js');
+
+    expect((await flags()).map((f) => f.target).sort()).toEqual(['src/app.ts', 'src/other.ts']);
+    expect(live.filter((m) => m.type === 'flag').map((m) => m.flag.target)).toEqual(['src/app.ts', 'src/other.ts']);
   });
 
   it('ignores reads, other files, other repos and a single session editing alone', async () => {
