@@ -1,0 +1,1 @@
+CREATE INDEX "events_team_writes_created_idx" ON "events" USING btree ("team_id","created_at" DESC NULLS LAST) WHERE "events"."payload_redacted" -> 'writes' is not null;

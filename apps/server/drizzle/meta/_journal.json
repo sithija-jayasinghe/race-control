@@ -57,6 +57,13 @@
       "when": 1798109637884,
       "tag": "0007_push_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798112670063,
+      "tag": "0008_shell_writes_index",
+      "breakpoints": true
     }
   ]
 }

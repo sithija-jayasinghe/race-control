@@ -163,6 +163,10 @@ export const events = pgTable(
     index('events_team_target_created_idx').on(t.teamId, t.target, t.createdAt.desc()),
     // Yellow flags and Team Radio: the same file in the same repo.
     index('events_team_repo_target_created_idx').on(t.teamId, t.repoKey, t.target, t.createdAt.desc()),
+    // The same, for the few shell commands that wrote a file.
+    index('events_team_writes_created_idx')
+      .on(t.teamId, t.createdAt.desc())
+      .where(sql`${t.payloadRedacted} -> 'writes' is not null`),
   ],
 );
 
