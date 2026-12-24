@@ -34,6 +34,16 @@ describe('createWebPushSender', () => {
     expect(lines).toEqual(["Couldn't send a notification to web.push.apple.com (status 403)"]);
   });
 
+  it("passes on Apple's one-word reason, and nothing else from the answer", async () => {
+    const answer = (body: string) => sender(vi.fn().mockRejectedValue(Object.assign(new Error('x'), { statusCode: 403, body })));
+    const apple = answer('{"reason":"BadJwtToken"}');
+    await apple.push.send(device, message, 1000);
+    expect(apple.lines[0]).toContain('(status 403, BadJwtToken)');
+    const other = answer(`no such device: ${device.endpoint}`);
+    await other.push.send(device, message, 1000);
+    expect(other.lines[0]).toContain('(status 403)');
+  });
+
   it('never throws, even for keys that are not real', async () => {
     const lines: string[] = [];
     const push = createWebPushSender({ ...generateVAPIDKeys(), webUrl: 'https://rc.example', log: (line) => lines.push(line) });

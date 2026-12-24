@@ -38,9 +38,11 @@ export function createWebPushSender({ publicKey, privateKey, webUrl, log }: WebP
         });
         return 'sent';
       } catch (error) {
-        const { statusCode, code } = (error ?? {}) as { statusCode?: unknown; code?: unknown };
+        const { statusCode, code, body } = (error ?? {}) as { statusCode?: unknown; code?: unknown; body?: unknown };
         if (statusCode === 404 || statusCode === 410) return 'gone';
-        const reason = typeof statusCode === 'number' ? `status ${statusCode}` : typeof code === 'string' ? code : 'no answer';
+        // Apple says why in one word, like {"reason":"BadJwtToken"}. Nothing else in an answer is logged.
+        const why = typeof body === 'string' ? /"reason"\s*:\s*"([A-Za-z]{1,40})"/.exec(body)?.[1] : undefined;
+        const reason = typeof statusCode === 'number' ? `status ${statusCode}${why ? `, ${why}` : ''}` : typeof code === 'string' ? code : 'no answer';
         log(`Couldn't send a notification to ${new URL(device.endpoint).hostname} (${reason})`);
         return 'failed';
       }
