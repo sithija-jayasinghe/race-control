@@ -287,8 +287,11 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 - Mobile-friendly approval screen
 
 **Week 5 — Real-world test**
-- Run it with the BuildFlow team for a week
+- Run it for a week on my own projects, with real Claude Code sessions and approvals from my phone. The planned 10-developer team trial wasn't possible
+- Test what needs two people (yellow flags, Team Radio) with a second account in the same repo
+- Load-test with the simulator, with the server's CPU limited like the free plan
 - Fix what breaks, measure added latency per hook (target: under 50 ms when no rule matches)
+- Not covered: how other people find the setup, the alerts and being watched. The write-up says so
 
 **Week 6 — Launch**
 - Deploy, a demo team with simulator data, README with a GIF, architecture diagram and the honest limitations
