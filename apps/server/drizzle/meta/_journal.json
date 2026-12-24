@@ -50,6 +50,13 @@
       "when": 1793630334434,
       "tag": "0006_allow_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798109637884,
+      "tag": "0007_push_devices",
+      "breakpoints": true
     }
   ]
 }
