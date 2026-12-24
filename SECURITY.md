@@ -16,4 +16,4 @@ You'll get a reply within 5 days. Once it's fixed, you'll be credited in the rel
 
 ## Supported versions
 
-Race Control is pre-release. Security fixes go into the `main` branch.
+Until 1.0.0, only the latest [release](https://github.com/sithija-jayasinghe/race-control/releases) and `main` get security fixes. A fix goes into `main` first, then into a new patch release.

@@ -12,7 +12,10 @@ Open an [issue](https://github.com/sithija-jayasinghe/race-control/issues/new/ch
 2. Install dependencies: `pnpm install`
 3. Make your change, with tests
 4. Check everything passes: `pnpm lint && pnpm typecheck && pnpm test`
-5. Open a pull request and fill in the template
+5. If people using Race Control would notice the change, add a line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md)
+6. Open a pull request, in small commits, and fill in the template
+
+Maintainers: see [docs/RELEASING.md](docs/RELEASING.md) for how a version is released.
 
 ### Commit messages
 
