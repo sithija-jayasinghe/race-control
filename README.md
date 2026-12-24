@@ -97,6 +97,8 @@ Any Postgres works: [Postgres.app](https://postgresapp.com) on a Mac, Docker, or
 
 An account is joined only through a verified email, so a GitHub account with someone else's unverified address can't take over their account.
 
+**Approval notifications (optional).** Run `pnpm push:keys` once and put both lines in `.env`. Leads can then turn on notifications in **Settings**, per phone or browser. On an iPhone, add Race Control to the Home Screen first and open it from there.
+
 To connect your own Claude Code: sign in, create a token in **Settings**, add its `export RACE_CONTROL_TOKEN=…` line to your shell profile, and copy the hook settings from **Connect Claude Code** into your project's `.claude/settings.json`. Your sessions then appear on the Pit wall. By default your agent carries on if Race Control is down; pick **Block** under "If Race Control is down" to stop tool calls instead (Claude Code 2.1.295+). With Block, a missing or revoked token also stops every tool call.
 
 | Command | What it does |
@@ -105,6 +107,7 @@ To connect your own Claude Code: sign in, create a token in **Settings**, add it
 | `pnpm --filter @race-control/server db:generate` | Create a new SQL migration after changing `apps/server/src/db/schema.ts` |
 | `pnpm --filter @race-control/server db:migrate` | Apply migrations to the Postgres in `DATABASE_URL` (Neon, Postgres.app or Docker) |
 | `pnpm simulate --viewer you@example.com` | With `pnpm dev` running: five demo drivers race through the real hook endpoint in a "Demo team" you can watch. Add `--loop` to keep going, `--speed 4` to play faster |
+| `pnpm push:keys` | Print a new key pair for approval notifications |
 | `pnpm simulate --reset` | Delete the Demo team, its sessions and the demo users |
 
 ## Deploy
@@ -116,6 +119,7 @@ Race Control runs as **one free Render web service** (the dashboard, its API and
    - `DATABASE_URL`: the Neon connection string
    - `RESEND_API_KEY` and `EMAIL_FROM`: required in production
    - `GITHUB_CLIENT_ID`/`SECRET` and `GOOGLE_CLIENT_ID`/`SECRET`: optional, leave a pair empty to turn it off
+   - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: optional, for approval notifications. Make a pair with `pnpm push:keys`, and keep it: new keys turn notifications off on every device
 
    Every merge to `main` deploys once CI passes. Each deploy builds the web app, runs the database migrations and starts the server. The site's address (`https://<name>.onrender.com`) is used for magic links, OAuth callbacks and the hook settings automatically; for a custom domain, set `WEB_URL` and `PUBLIC_URL` to it.
 3. **Keep it awake:** a free service sleeps after 15 minutes without traffic, and waking takes about a minute, which stalls agents' hooks. Add a free uptime check (for example [cron-job.org](https://cron-job.org)) that calls `https://<name>.onrender.com/health` every 10 minutes.
