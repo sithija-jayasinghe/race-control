@@ -3,8 +3,8 @@ import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
 import type { PushResult, PushSender } from '../../src/lib/push-sender.ts';
-import { SESSION_TTL_MS } from '../../src/plugins/auth.ts';
-import { addMember, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
+import { SESSION_COOKIE, SESSION_TTL_MS } from '../../src/plugins/auth.ts';
+import { addMember, createTeamAs, createTestApp, lastMagicLinkToken, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
 import { phone } from '../helpers/push.ts';
 
 const WAIT_MS = 150;
@@ -51,6 +51,14 @@ async function holdMigration(token = devToken) {
     },
   });
   return response.json<{ hookSpecificOutput: { permissionDecision: string } }>().hookSpecificOutput.permissionDecision;
+}
+
+/** Opens a sign-in link in a browser that already has a login. */
+async function signInOver(cookie: string, email: string) {
+  await t.app.inject({ method: 'POST', url: '/auth/magic-link', payload: { email } });
+  const cookies = { [SESSION_COOKIE]: cookie };
+  const response = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { token: lastMagicLinkToken(t.sent, email) }, cookies });
+  expect(response.statusCode).toBe(200);
 }
 
 beforeEach(async () => {
@@ -146,6 +154,22 @@ describe('who is notified', () => {
     await holdMigration();
     expect(sent).toEqual([]);
     expect(await t.db.$count(schema.pushDevices)).toBe(0);
+  });
+
+  it('stops for the previous person when someone else signs in over their login', async () => {
+    await add(lead, phone('shared-laptop'));
+    await signInOver(lead.cookie, 'someone@example.test');
+    await holdMigration();
+    expect(sent).toEqual([]);
+    expect((await lead.request('GET', '/me')).statusCode).toBe(401);
+  });
+
+  it('carries on when the same person signs in again', async () => {
+    await add(lead, phone('lead-phone'));
+    await signInOver(lead.cookie, 'lead@example.test');
+    await holdMigration();
+    expect(reached()).toEqual(['lead-phone']);
+    expect(await t.db.$count(schema.authSessions, eq(schema.authSessions.userId, lead.id))).toBe(1);
   });
 
   it('sends nothing for a rule in shadow mode', async () => {

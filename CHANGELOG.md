@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - After creating a token, the main copy button now copies the whole `export` line. The token alone is under "Just the token".
+- Signing in over an existing login now ends the old one, instead of leaving it valid for up to 30 days.
 
 ## [0.1.0] - 2026-12-24
 

@@ -23,14 +23,14 @@ afterEach(async () => {
 const cookie = (response: LightMyRequestResponse, name: string) => response.cookies.find((c) => c.name === name);
 
 /** Starts sign-in, then comes back from the provider with the state it was given. */
-async function signInWith(provider: 'github' | 'google', options: { next?: string; state?: string; query?: string } = {}) {
+async function signInWith(provider: 'github' | 'google', options: { next?: string; state?: string; query?: string; login?: string } = {}) {
   const start = await t.app.inject({ method: 'GET', url: `/auth/${provider}/start${options.next ? `?next=${encodeURIComponent(options.next)}` : ''}` });
   const state = new URL(start.headers.location!).searchParams.get('state')!;
   const attempt = cookie(start, OAUTH_COOKIE)!.value;
   return t.app.inject({
     method: 'GET',
     url: `/auth/${provider}/callback?${options.query ?? `code=the-code&state=${options.state ?? state}`}`,
-    cookies: { [OAUTH_COOKIE]: attempt },
+    cookies: { [OAUTH_COOKIE]: attempt, ...(options.login ? { [SESSION_COOKIE]: options.login } : {}) },
   });
 }
 
@@ -136,6 +136,14 @@ describe('GET /auth/:provider/callback', () => {
     await appWith({ github: { ...github, tokenStatus: 500 } });
 
     expect((await signInWith('github')).headers.location).toBe(`${TEST_WEB_URL}/sign-in?error=failed&provider=github`);
+  });
+
+  it('ends the login it replaces, so nothing tied to the old one lives on', async () => {
+    await appWith({ github });
+    const old = await signIn(t, 'someone@example.test');
+    const response = await signInWith('github', { login: old });
+    expect((await me(response)).json()).toMatchObject({ user: { email: 'amaya@example.test' } });
+    expect((await t.app.inject({ method: 'GET', url: '/me', cookies: { [SESSION_COOKIE]: old } })).statusCode).toBe(401);
   });
 
   it('never sends people off the site afterwards', async () => {

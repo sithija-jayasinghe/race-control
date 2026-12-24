@@ -35,6 +35,14 @@ export async function saveDevice(db: DbOrTx, owner: { userId: string; authSessio
     .onConflictDoUpdate({ target: pushDevices.endpoint, set: values });
 }
 
+/** Keeps a person's devices on when they sign in again over their own login. */
+export async function moveDevices(db: DbOrTx, userId: string, fromSessionId: string, toSessionId: string) {
+  await db
+    .update(pushDevices)
+    .set({ authSessionId: toSessionId })
+    .where(and(eq(pushDevices.userId, userId), eq(pushDevices.authSessionId, fromSessionId)));
+}
+
 export async function deleteOwnDevice(db: DbOrTx, userId: string, endpoint: string) {
   await db.delete(pushDevices).where(and(eq(pushDevices.userId, userId), eq(pushDevices.endpoint, endpoint)));
 }
