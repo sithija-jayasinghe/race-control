@@ -1,4 +1,4 @@
-import { errorResponseSchema, pushDeviceSchema, pushSettingsSchema, removePushDeviceSchema } from '@race-control/shared';
+import { errorResponseSchema, isPushEndpoint, pushDeviceSchema, pushSettingsSchema, removePushDeviceSchema } from '@race-control/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -25,10 +25,15 @@ export function pushRoutes(app: FastifyInstance, deps: AppDeps) {
     {
       preHandler: requireUser,
       config: { rateLimit },
-      schema: { body: pushDeviceSchema, response: { 204: z.null(), 409: errorResponseSchema, ...errorResponses } },
+      schema: { body: pushDeviceSchema, response: { 204: z.null(), 400: errorResponseSchema, 409: errorResponseSchema, ...errorResponses } },
     },
     async (request, reply) => {
       if (!deps.push) return reply.code(409).send({ error: 'push_not_configured' });
+      if (!isPushEndpoint(request.body.endpoint)) {
+        // Only the host: the full address works like a password. If a real browser shows up here, add its service.
+        request.log.warn({ host: new URL(request.body.endpoint).hostname }, 'not a known push service');
+        return reply.code(400).send({ error: 'unknown_push_service' });
+      }
       const userId = request.user!.id;
       if ((await repo.countOtherDevices(deps.db, userId, request.body.endpoint)) >= MAX_DEVICES) {
         return reply.code(409).send({ error: 'too_many_devices' });

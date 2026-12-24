@@ -9,6 +9,7 @@ const BLUE_KERB = { '--kerb': 'var(--flag-blue)' } as CSSProperties;
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'too_many_devices') return 'You have 10 devices on already. Turn one off first.';
+  if (error instanceof ApiError && error.code === 'unknown_push_service') return "Race Control doesn't know this browser's notification service yet.";
   return "That didn't work. Try again.";
 }
 
@@ -27,7 +28,7 @@ const BLOCKERS: Partial<Record<PushState, { title: string; steps: string }>> = {
 /** The switch on the Settings page. Nothing is shown when the server or the browser can't send any. */
 export function NotificationsPanel() {
   const device = usePushDevice();
-  const set = useSetPush();
+  const { set, isPending, error } = useSetPush();
   const { publicKey, state } = device.data ?? {};
   if (!publicKey || !state) return null;
 
@@ -57,8 +58,8 @@ export function NotificationsPanel() {
               aria-checked={on}
               aria-labelledby="push-label"
               aria-describedby="push-note"
-              disabled={set.isPending}
-              onClick={() => set.mutate({ on: !on, publicKey })}
+              disabled={isPending}
+              onClick={() => set(!on, publicKey)}
               className={cn(
                 'relative h-7 w-12 shrink-0 rounded-full bg-muted-foreground/40 transition-colors disabled:opacity-60',
                 on && 'bg-flag-green',
@@ -70,9 +71,9 @@ export function NotificationsPanel() {
               />
             </button>
           </div>
-          {set.isError && (
+          {error && (
             <p role="alert" className="text-sm text-flag-red">
-              {errorText(set.error)}
+              {errorText(error)}
             </p>
           )}
         </div>
@@ -84,7 +85,7 @@ export function NotificationsPanel() {
 /** Offers notifications on the Approvals page, until they're on. */
 export function NotifyStrip() {
   const device = usePushDevice();
-  const set = useSetPush();
+  const { set, isPending, error } = useSetPush();
   const { publicKey, state } = device.data ?? {};
   if (!publicKey || !state || state === 'on' || state === 'blocked') return null;
 
@@ -95,9 +96,9 @@ export function NotifyStrip() {
         <p className="min-w-0 flex-1 text-sm">
           Hear from the pit lane when this page is closed
           {state === 'home-screen' && <span className="mt-1 block text-xs text-muted-foreground">{BLOCKERS['home-screen']!.steps}</span>}
-          {set.isError && (
+          {error && (
             <span role="alert" className="mt-1 block text-flag-red">
-              {errorText(set.error)}
+              {errorText(error)}
             </span>
           )}
         </p>
@@ -105,8 +106,8 @@ export function NotifyStrip() {
           <button
             type="button"
             className={cn(primaryButton, 'h-10 w-auto shrink-0 px-4')}
-            disabled={set.isPending}
-            onClick={() => set.mutate({ on: true, publicKey })}
+            disabled={isPending}
+            onClick={() => set(true, publicKey)}
           >
             Notify me
           </button>

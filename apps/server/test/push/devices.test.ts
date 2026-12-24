@@ -66,6 +66,16 @@ describe('your devices', () => {
     expect((await add(lead, { ...phone('x'), endpoint })).statusCode).toBe(400);
   });
 
+  it('says which push service it does not know, without the rest of the address', async () => {
+    const logLines: string[] = [];
+    await t.close();
+    t = await createTestApp({ push, logLines });
+    lead = await signInAs(t, 'lead@example.test');
+    expect((await add(lead, phone('secret-part', 'push.new-browser.test'))).json()).toEqual({ error: 'unknown_push_service' });
+    expect(logLines.join('')).toContain('push.new-browser.test');
+    expect(logLines.join('')).not.toContain('secret-part');
+  });
+
   it('needs a login', async () => {
     for (const method of ['GET', 'POST', 'DELETE'] as const) {
       const url = method === 'GET' ? '/push' : '/push/devices';

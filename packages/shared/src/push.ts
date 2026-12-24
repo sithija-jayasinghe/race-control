@@ -19,7 +19,8 @@ export function isPushEndpoint(value: string): boolean {
   return PUSH_HOSTS.includes(url.hostname) || PUSH_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix));
 }
 
-export const pushEndpointSchema = z.string().max(1000).refine(isPushEndpoint, 'must be a browser push service');
+/** Its shape only. Adding a device also requires `isPushEndpoint`. */
+export const pushEndpointSchema = z.url({ protocol: /^https$/ }).max(1000);
 
 /** What a browser's `PushSubscription.toJSON()` gives, reduced to what sending needs. */
 export const pushDeviceSchema = z.object({
