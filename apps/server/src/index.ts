@@ -5,6 +5,7 @@ import { createDb } from './db/client.ts';
 import { loadEnv } from './env.ts';
 import { describeDbError } from './lib/errors.ts';
 import { createConsoleMailer, createResendMailer } from './lib/mailer.ts';
+import { createWebPushSender } from './lib/push-sender.ts';
 import { expireAllPending } from './modules/approvals/repo.ts';
 
 // Refuses to start in production without an email service (see loadEnv).
@@ -36,6 +37,10 @@ const app = await buildApp({
   cookieSecure: env.NODE_ENV === 'production',
   trustProxy: env.TRUST_PROXY,
   webDist,
+  push:
+    env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+      ? createWebPushSender({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, webUrl: env.WEB_URL, log: (line) => console.warn(line) })
+      : undefined,
   oauth: {
     ...(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? { github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } } : {}),
     ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
