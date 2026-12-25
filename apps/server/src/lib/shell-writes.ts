@@ -255,6 +255,8 @@ const WRAPPERS: Record<string, string> = {
   xargs: 'IinLPsdaE',
 };
 const DECLARE = new Set(['export', 'local', 'declare', 'readonly', 'typeset']);
+/** Never expanded: the value would end up in a stored file path, where nothing marks it as a secret. */
+const SECRET_NAME = /pass|pwd|secret|token|key|auth|cred/i;
 const ASSIGNMENT = /^([A-Za-z_]\w*)\+?=/;
 
 /**
@@ -428,7 +430,7 @@ function assign(ctx: Context, state: State, word: Word, depth: number): boolean 
   const match = first?.kind === 'text' ? ASSIGNMENT.exec(first.text) : null;
   if (!match || first?.kind !== 'text') return false;
   const value = expand(ctx, state, [{ kind: 'text', text: first.text.slice(match[0].length) }, ...others], depth);
-  state.vars.set(match[1]!, match[0].includes('+') ? null : value);
+  state.vars.set(match[1]!, match[0].includes('+') || SECRET_NAME.test(match[1]!) ? null : value);
   return true;
 }
 
@@ -449,7 +451,7 @@ function runCommand(ctx: Context, state: State, command: Command, depth: number)
     const variable = plain(words[1]);
     const values = words.slice(3).map((word) => expand(ctx, state, word, depth));
     const all = values.some((v) => v === null) ? null : values.flat().map((v) => v!);
-    if (variable) state.vars.set(variable, all && all.length <= MAX_VALUES ? all : null);
+    if (variable) state.vars.set(variable, all && all.length <= MAX_VALUES && !SECRET_NAME.test(variable) ? all : null);
     return;
   }
 

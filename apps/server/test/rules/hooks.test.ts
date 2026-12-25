@@ -201,6 +201,9 @@ describe('file rules on shell commands', () => {
     await run('echo x > notes/sk_live_51HxAbCdEfGhIjKl.txt');
     expect((await lastEvent()).payloadRedacted).toMatchObject({ writes: ['notes/[REDACTED].txt'] });
 
+    await run('TOKEN=abc123; echo x > out-$TOKEN.txt');
+    expect(JSON.stringify(await lastEvent())).not.toContain('abc123');
+
     await run('npm test 2>&1');
     expect((await lastEvent()).payloadRedacted).not.toHaveProperty('writes');
   });

@@ -114,6 +114,9 @@ describe('shellWrites', () => {
     'rm $UNKNOWN/.env',
     'echo x > $(mktemp)',
     'cd $SOMEWHERE && rm .env',
+    'API_TOKEN=abc123; echo x > out-$API_TOKEN.txt',
+    'export DB_PASSWORD=hunter2; touch "$DB_PASSWORD"',
+    'for key in abc123; do touch $key; done',
     '',
   ])('finds nothing in: %s', (command) => {
     expect(writes(command)).toEqual([]);
