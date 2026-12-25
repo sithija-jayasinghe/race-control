@@ -69,12 +69,13 @@ export async function listRecentEvents(db: DbOrTx, teamId: string, limit: number
       summary: events.summary,
       decision: events.decision,
       createdAt: events.createdAt,
+      missed: sql<MissedRule[] | null>`${events.payloadRedacted} -> 'missed'`,
     })
     .from(events)
     .where(eq(events.teamId, teamId))
     .orderBy(desc(events.createdAt))
     .limit(limit);
-  return rows.reverse().map((e) => ({ ...e, createdAt: e.createdAt.toISOString() }));
+  return rows.reverse().map(({ missed, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), ...(missed ? { missed } : {}) }));
 }
 
 /** The detail shown on a timeline step, picked from the stored (already redacted) payload. */

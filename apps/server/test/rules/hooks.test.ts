@@ -259,6 +259,8 @@ describe('files a shell command changed after all', () => {
     expect(live.filter((m) => m.type === 'event').at(-1)).toMatchObject({ event: { type: 'PostToolUse', missed } });
     const timeline = (await lead.request('GET', `/teams/${teamId}/sessions/${event.sessionId}`)).json<SessionTimeline>();
     expect(timeline.events.at(-1)).toMatchObject({ missed });
+    const recent = (await lead.request('GET', `/teams/${teamId}/events`)).json<Array<{ missed?: unknown }>>();
+    expect(recent.map((e) => e.missed)).toEqual([undefined, missed]);
     // Neither the output nor the diff is kept.
     expect(JSON.stringify(await t.db.select().from(schema.events))).not.toMatch(/secret output|private_data/);
   });
