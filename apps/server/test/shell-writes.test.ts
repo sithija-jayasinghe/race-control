@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { shellWrites } from '../src/lib/shell-writes.ts';
+
+const cwd = '/Users/sam/code/api';
+/** The files a command writes, relative to the repo when they're inside it. */
+const writes = (command: string, root?: string) =>
+  shellWrites(command, { cwd, root }).map((path) => (path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path));
+
+describe('shellWrites', () => {
+  it("follows the command that slipped past a team's migration rule", () => {
+    const command = [
+      `f=db/migrations/0001_test.sql; printf '%s\\n' '-- Test migration: no schema changes' | cat - $f > "/private/tmp/scratch/m.sql"`,
+      `&& cat "/private/tmp/scratch/m.sql" > $f; cat $f`,
+    ].join(' ');
+
+    expect(writes(command)).toEqual(['/private/tmp/scratch/m.sql', 'db/migrations/0001_test.sql']);
+  });
+
+  it.each<[string, string[]]>([
+    // Redirects
+    ['echo A=1 > .env', ['.env']],
+    ['echo A=1 >> .env', ['.env']],
+    ['echo A=1>.env', ['.env']],
+    ['echo A=1 >| .env', ['.env']],
+    ['> .env', ['.env']],
+    ['make &> build.log', ['build.log']],
+    ['make >& build.log', ['build.log']],
+    ['make 2>err.log 1>out.log', ['err.log', 'out.log']],
+    ["cat > 'my file.sql' <<'EOF'\nselect 1;\nEOF", ['my file.sql']],
+    ['cat <<EOF > a.sql\nselect 1 > 0;\nEOF\necho done > b.sql', ['a.sql', 'b.sql']],
+    ['{ echo a; echo b; } > a.txt', ['a.txt']],
+    ['(cd db && echo x > a.sql); echo y > b.sql', ['db/a.sql', 'b.sql']],
+    // File commands
+    ['echo A=1 | tee -a .env other', ['.env', 'other']],
+    ["sed -i 's/a/b/' .env", ['.env']],
+    ["sed -i '' 's/a/b/' .env", ['.env']],
+    ["sed -i.bak -e 's/a/b/' x y", ['x', 'y']],
+    ["sed -i .bak 's/a/b/' x", ['x']],
+    ["sed -Ei 's/a/b/' x", ['x']],
+    ["perl -pi -e 's/a/b/' x", ['x']],
+    ["perl -i -pe 's/a/b/' x", ['x']],
+    ["perl -0pi -e 's/a/b/' x", ['x']],
+    ['cp .env.example .env', ['.env']],
+    ['cp a.sql b.sql db/migrations', ['db/migrations/a.sql', 'db/migrations/b.sql']],
+    ['cp /tmp/a.sql db/migrations/', ['db/migrations/a.sql']],
+    ['cp ../other/.env .', ['.env']],
+    ['cp -t db/migrations /tmp/a.sql', ['db/migrations/a.sql']],
+    ['mv .env /tmp/x', ['.env', '/tmp/x']],
+    ['rm -rf db/migrations', ['db/migrations']],
+    ['rm -- -odd', ['-odd']],
+    ['touch -t 202601010000 a', ['a']],
+    ['truncate -s 0 .env', ['.env']],
+    ['dd if=/dev/zero of=.env bs=1', ['.env']],
+    ['curl -sSo .env https://example.com', ['.env']],
+    ['git rm db/migrations/1.sql', ['db/migrations/1.sql']],
+    ['git -C db mv a.sql b.sql', ['db/a.sql', 'db/b.sql']],
+    ['git checkout -- .env', ['.env']],
+    ['git restore .env', ['.env']],
+    ['find db/migrations -name "*.sql" -delete', ['db/migrations']],
+    ['find db/migrations -exec rm {} \\;', ['db/migrations']],
+    // Looking through other commands
+    ['sudo -u root rm .env', ['.env']],
+    ['A=1 env B=2 rm .env', ['.env']],
+    ['timeout 5 rm .env', ['.env']],
+    ["bash -c 'echo x > .env'", ['.env']],
+    ["bash -lc 'cd db && rm a'", ['db/a']],
+    ["bash <<'EOF'\nrm .env\nEOF", ['.env']],
+    ['echo $(rm .env)', ['.env']],
+    ['x=`rm .env`', ['.env']],
+    ['if true; then rm .env; fi', ['.env']],
+    ['test -f a && rm .env || echo no', ['.env']],
+    // Folders and variables
+    ['cd db/migrations && rm 1.sql', ['db/migrations/1.sql']],
+    ['cd db && cd - && rm a', ['a']],
+    ['F=.env; rm "$F" "${F}.local"', ['.env', '.env.local']],
+    ['export F=.env; rm $F', ['.env']],
+    ['FILES="a b"; rm $FILES', ['a', 'b']],
+    ['for f in db/migrations/*.sql; do sed -i "" "s/a/b/" "$f"; done', ['db/migrations/*.sql']],
+    ['for f in a b; do rm "x/$f"; done', ['x/a', 'x/b']],
+    ['rm src/../.env', ['.env']],
+    ['rm ~/x /Users/sam/code/api/.env', ['/Users/sam/x', '.env']],
+    ['rm $HOME/x $PWD/y', ['/Users/sam/x', 'y']],
+    ['cd "$(git rev-parse --show-toplevel)" && rm .env', ['.env']],
+    ['echo a \\\n  > .env', ['.env']],
+  ])('%s', (command, expected) => {
+    expect(writes(command)).toEqual(expected);
+  });
+
+  it.each([
+    'echo "a > .env"',
+    "echo 'rm .env'",
+    'echo a \\> .env',
+    'npm test 2>&1',
+    'npm test > /dev/null 2>&1',
+    'npm test >&2',
+    'cat .env',
+    'grep -rn "x => .env" src',
+    'cat < .env',
+    'cat <<< "> .env"',
+    'node -e "a = () => 1"',
+    "python3 - <<'E'\nx = {'a': 1}\nif 2 > 1: print('rm .env')\nE",
+    '[[ a > .env ]]',
+    '(( a > 3 ))',
+    'echo $(( 4 > 3 ))',
+    "sed -n 's/a/b/p' .env",
+    "sed 's/i/b/' .env",
+    "perl -ne 'print' .env",
+    'cp a',
+    'git rm --cached .env',
+    'git restore --staged .env',
+    'git checkout main',
+    'find . -name .env',
+    '# rm .env',
+    'rm $UNKNOWN/.env',
+    'echo x > $(mktemp)',
+    'cd $SOMEWHERE && rm .env',
+    'API_TOKEN=abc123; echo x > out-$API_TOKEN.txt',
+    'export DB_PASSWORD=hunter2; touch "$DB_PASSWORD"',
+    'for key in abc123; do touch $key; done',
+    '',
+  ])('finds nothing in: %s', (command) => {
+    expect(writes(command)).toEqual([]);
+  });
+
+  it('starts from the repo root when a command goes there', () => {
+    expect(
+      shellWrites('cd $(git rev-parse --show-toplevel) && rm .env', { cwd: '/Users/sam/code/api/src', root: '~/code/api' }),
+    ).toEqual(['/Users/sam/code/api/.env']);
+  });
+
+  it('gives relative paths without a folder', () => {
+    expect(shellWrites('cd db && rm ./a.sql')).toEqual(['db/a.sql']);
+  });
+
+  it.each([
+    ['unclosed quotes', `echo ${'"$('.repeat(20_000)}`],
+    ['nested subshells', '('.repeat(50_000)],
+    ['doubling variables', `a=xxxxxxxxxx;${'a=$a$a;'.repeat(10_000)}rm $a`],
+    ['many heredocs', `cat ${'<<A '.repeat(20_000)}\nx`],
+    ['copied variables', `${Array.from({ length: 8000 }, (_, i) => `v${i}=1;`).join('')}${'(:);'.repeat(8000)}`],
+    ['loops in loops', `${'for f in $f $f $f; do rm $f;'.repeat(3000)}`],
+    ['many files', `rm ${Array.from({ length: 20_000 }, (_, i) => `f${i}`).join(' ')}`],
+    ['find in find', `find ${'a '.repeat(2000)} ${'-exec find {} {} '.repeat(2000)}`],
+  ])('stays quick on %s', (_, command) => {
+    const start = performance.now();
+    expect(shellWrites(command, { cwd }).length).toBeLessThanOrEqual(50);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

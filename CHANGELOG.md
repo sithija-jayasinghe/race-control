@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - **Notifications for approvals:** leads can have their phone or browser tell them when an agent is waiting, even with Race Control closed. Turn it on in Settings or on the Approvals page, on each device. On an iPhone, add Race Control to the Home Screen first. Whoever runs the server has to set two new variables, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (`pnpm push:keys` makes them).
+- **File rules cover shell commands:** a command that writes, moves or deletes a protected file (`echo … > .env`, `sed -i`, `rm`) is now blocked or held like an edit. Before, an agent could get past a file rule by using the shell. Existing rules cover this without changes.
+- **Track limits:** when a command changes a protected file in a way Race Control couldn't see coming, such as a Python script that writes files itself, the Pit wall and the timeline say so. The change has already happened by then. It needs Claude Code to report which files the command changed (2.1.269 or later), which it doesn't always do.
+- Yellow flags and Team Radio count files edited from the shell, except in `node_modules`, `dist` and `coverage`.
 - An app icon, so Race Control can go on a phone's Home Screen.
 
 ### Fixed

@@ -27,6 +27,10 @@ export const hookSetupSchema = z.object({
 });
 export type HookSetup = z.infer<typeof hookSetupSchema>;
 
+/** A live rule on a file that a shell command changed without the rule being checked first. */
+export const missedRuleSchema = z.object({ rule: z.string(), file: z.string() });
+export type MissedRule = z.infer<typeof missedRuleSchema>;
+
 /** One recorded hook event, as the live feed and timelines show it. Only redacted metadata. */
 export const liveEventSchema = z.object({
   id: z.uuid(),
@@ -35,6 +39,10 @@ export const liveEventSchema = z.object({
   type: z.string(),
   toolName: z.string().nullable(),
   target: z.string().nullable(),
+  /** The files a shell command writes, when it writes any. */
+  writes: z.array(z.string()).optional(),
+  /** On a finished shell command: the rules it got past. */
+  missed: z.array(missedRuleSchema).optional(),
   summary: z.string().nullable(),
   decision: eventDecisionSchema,
   createdAt: z.iso.datetime(),
@@ -66,12 +74,6 @@ export const yellowFlagSchema = z.object({
   expiresAt: z.iso.datetime(),
 });
 export type YellowFlag = z.infer<typeof yellowFlagSchema>;
-
-/**
- * Tools that get a Team Radio heads-up about someone else's recent edit. Reads count: Claude Code reads a
- * file before editing it, and a heads-up arrives with the tool's result, so the read is where it helps.
- */
-export const TEAM_RADIO_TOOLS = [...EDIT_TOOLS, 'Read'] as const;
 
 /** Race Control told an agent that other people recently edited the file it's working on. */
 export const teamRadioSchema = z.object({

@@ -261,6 +261,8 @@ function DriverPanel({
 
 /** Agents on track: the live map behind, the timing tower and the selected driver in front. */
 const MAX_BANNERS = 3;
+/** How long a Track limits banner stays up. */
+const LIMITS_SHOW_MS = 30 * 60 * 1000;
 
 /** "NIM & KAS", "NIM, KAS & AMA": tower codes for drivers on track, short names for the rest. */
 function flagMessage(flag: YellowFlag, drivers: TrackDriver[]): string {
@@ -271,21 +273,31 @@ function flagMessage(flag: YellowFlag, drivers: TrackDriver[]): string {
   return `${names} · ${flag.repoName}`;
 }
 
-/** Race Control banners for the yellow flags, newest first. Dismissed ones return on a new overlap. */
-function FlagBanners({ flags, drivers }: { flags: YellowFlag[]; drivers: TrackDriver[] }) {
+type Banner = { key: string; status: 'yellow' | 'limits'; message: string; detail: string };
+
+/** Rules that agents got past in the last half hour, newest first. */
+function limitBanners(events: LiveEvent[], sessions: AgentSession[], drivers: TrackDriver[], now: number): Banner[] {
+  return events
+    .filter((e) => e.missed?.length && Date.parse(e.createdAt) + LIMITS_SHOW_MS > now)
+    .reverse()
+    .flatMap((e) => {
+      const session = sessions.find((s) => s.id === e.sessionId);
+      const code =
+        drivers.find((d) => d.sessionId === e.sessionId)?.code ??
+        (session ? driverCodes([session.userName ?? session.userEmail])[0]! : 'Agent');
+      return e.missed!.map(({ rule, file }) => ({ key: `${e.id}:${rule}`, status: 'limits' as const, message: `${code} · ${rule}`, detail: file }));
+    });
+}
+
+/** Race Control banners: rules an agent got past, then yellow flags. A dismissed flag returns on a new overlap. */
+function Banners({ banners }: { banners: Banner[] }) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
-  const shown = flags.filter((f) => !dismissed.has(overlapKey(f)));
+  const shown = banners.filter((b) => !dismissed.has(b.key));
   if (shown.length === 0) return null;
   return (
     <div data-track-pass-through="" aria-label="Race Control" role="region" className="flex min-w-0 flex-1 flex-col items-center gap-2">
-      {shown.slice(0, MAX_BANNERS).map((flag) => (
-        <RaceControlBanner
-          key={flag.id}
-          status="yellow"
-          message={flagMessage(flag, drivers)}
-          detail={flag.target}
-          onDismiss={() => setDismissed((old) => new Set(old).add(overlapKey(flag)))}
-        />
+      {shown.slice(0, MAX_BANNERS).map(({ key, ...banner }) => (
+        <RaceControlBanner key={key} {...banner} onDismiss={() => setDismissed((old) => new Set(old).add(key))} />
       ))}
       {shown.length > MAX_BANNERS && (
         <span className="glass rounded-md px-2 py-0.5 text-xs text-muted-foreground">+{shown.length - MAX_BANNERS} more</span>
@@ -364,12 +376,14 @@ function LiveTrack({
   events,
   sessions,
   flags,
+  now,
   approvalShown,
 }: {
   model: TrackModel;
   events: LiveEvent[];
   sessions: AgentSession[];
   flags: YellowFlag[];
+  now: number;
   /** The pit lane card takes the bottom of the screen, so Team Radio steps aside on smaller screens. */
   approvalShown: boolean;
 }) {
@@ -378,6 +392,15 @@ function LiveTrack({
   const selected = model.drivers.find((d) => d.id === selectedId);
   const connected = sessions.some((s) => s.userId === me.user.id);
   const [radio] = useTeamRadio(team.id);
+  const banners: Banner[] = [
+    ...limitBanners(events, sessions, model.drivers, now),
+    ...flags.map((flag) => ({
+      key: overlapKey(flag),
+      status: 'yellow' as const,
+      message: flagMessage(flag, model.drivers),
+      detail: flag.target,
+    })),
+  ];
 
   return (
     <div data-track-pass-through="" className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -397,7 +420,7 @@ function LiveTrack({
           </Link>
         )}
       </div>
-      <FlagBanners flags={flags} drivers={model.drivers} />
+      <Banners banners={banners} />
       {selected && <DriverPanel driver={selected} events={events} teamId={team.id} onClose={() => setSelectedId(undefined)} />}
       <div className="md:hidden">
         <SessionsPanel sessions={sessions.filter((s) => s.status !== 'ended')} title="On track" />
@@ -463,6 +486,7 @@ export function PitWallPage() {
             events={events.data ?? []}
             sessions={sessions.data ?? []}
             flags={flying}
+            now={now}
             approvalShown={waitingApprovals(approvals.data ?? []).length > 0}
           />
         ) : (

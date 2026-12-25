@@ -1,5 +1,6 @@
 import { EDIT_TOOLS, type RulePreview, type RuleTestResult, type RuleWithStats } from '@race-control/shared';
 import type { DbOrTx } from '../../db/client.ts';
+import { shellWrites } from '../../lib/shell-writes.ts';
 import { evaluateRules, ruleMatches, type MatchableRule } from './match.ts';
 import { listEnabledRules, listRecentToolCalls, listRuleMatches, listRules } from './repo.ts';
 
@@ -35,7 +36,7 @@ const strictness = { none: 0, allow: 1, ask: 2, deny: 3 } as const;
 export async function testRules(db: DbOrTx, teamId: string, input: string): Promise<RuleTestResult> {
   const rules = await listEnabledRules(db, teamId);
   const calls = /\s/.test(input)
-    ? [{ toolName: 'Bash', target: input, command: input }]
+    ? [{ toolName: 'Bash', target: input, command: input, writes: shellWrites(input) }]
     : EDIT_TOOLS.map((toolName) => ({ toolName, target: input, command: null }));
 
   let result: RuleTestResult = { decision: 'none', ruleId: null, shadowIds: [] };
@@ -55,9 +56,9 @@ export async function previewRule(db: DbOrTx, teamId: string, rule: { tool: stri
   const calls = await listRecentToolCalls(db, teamId, new Date(now.getTime() - STATS_DAYS * DAY_MS));
   let count = 0;
   const examples = new Set<string>();
-  for (const { toolName, target } of calls) {
+  for (const { toolName, target, writes } of calls) {
     // Stored commands are already redacted, so examples never show a secret.
-    if (!ruleMatches(candidate, { toolName: toolName!, target, command: toolName === 'Bash' ? target : null })) continue;
+    if (!ruleMatches(candidate, { toolName: toolName!, target, command: toolName === 'Bash' ? target : null, writes: writes ?? [] })) continue;
     count++;
     if (examples.size < 3) examples.add(target!);
   }

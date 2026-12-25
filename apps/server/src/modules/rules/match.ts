@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { commandParts, type RuleAction, type RuleMode } from '@race-control/shared';
+import { commandParts, EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
 
 // Rule matching (SPEC section 5). Patterns are wildcards, never user-written regular expressions, and
 // are matched by a small dynamic-programming loop that takes time proportional to pattern × text, so
@@ -16,8 +16,11 @@ export type MatchableRule = {
   createdAt: Date;
 };
 
-/** What a tool call is matched on: the repo-relative path for file tools, the raw command for Bash. */
-export type ToolCall = { toolName: string; target: string | null; command: string | null };
+/**
+ * What a tool call is matched on: the repo-relative path for file tools; for Bash, the raw command and the
+ * files it writes to.
+ */
+export type ToolCall = { toolName: string; target: string | null; command: string | null; writes?: string[] };
 
 type Token =
   | { kind: 'char'; char: string }
@@ -96,17 +99,30 @@ function toolMatches(ruleTool: string, toolName: string): boolean {
   });
 }
 
-/** What a rule's pattern is checked against: each command in a Bash chain, or the one file. */
-function subjects(call: ToolCall): { texts: string[]; path: boolean } {
-  if (call.toolName === 'Bash') return { texts: call.command === null ? [] : commandParts(call.command), path: false };
-  // `src/../.env` is still `.env`.
-  return { texts: call.target === null ? [] : [posix.normalize(call.target)], path: true };
+/** One thing a call does: runs a command in a Bash chain, or touches a file. */
+type Subject = { text: string; path: boolean; tools: readonly string[] };
+
+function subjects(call: ToolCall): Subject[] {
+  if (call.toolName !== 'Bash') {
+    // `src/../.env` is still `.env`.
+    return call.target === null ? [] : [{ text: posix.normalize(call.target), path: true, tools: [call.toolName] }];
+  }
+  return [
+    ...(call.command === null ? [] : commandParts(call.command)).map((text) => ({ text, path: false, tools: ['Bash'] })),
+    // Writing a file from the shell is an edit, so rules on any of the edit tools cover it.
+    ...(call.writes ?? []).map((text) => ({ text: posix.normalize(text), path: true, tools: EDIT_TOOLS })),
+  ];
+}
+
+function covers(rule: MatchableRule, subject: Subject): boolean {
+  if (!subject.tools.some((tool) => toolMatches(rule.tool, tool))) return false;
+  if (wildcardMatch(rule.pattern, subject.text, subject.path)) return true;
+  // `rm -rf db/migrations` touches everything `db/migrations/**` covers. Only a shell command acts on a folder.
+  return subject.tools === EDIT_TOOLS && wildcardMatch(rule.pattern, `${subject.text}/`, true);
 }
 
 export function ruleMatches(rule: MatchableRule, call: ToolCall): boolean {
-  if (!rule.enabled || !toolMatches(rule.tool, call.toolName)) return false;
-  const { texts, path } = subjects(call);
-  return texts.some((text) => wildcardMatch(rule.pattern, text, path));
+  return rule.enabled && subjects(call).some((subject) => covers(rule, subject));
 }
 
 export type Evaluation<R extends MatchableRule = MatchableRule> = {
@@ -120,9 +136,12 @@ const oldestFirst = (a: MatchableRule, b: MatchableRule) => a.createdAt.getTime(
 
 /**
  * Checks a tool call against a team's rules. Of the enforced rules that match, a block always wins. Then
- * an approval is needed for any command in a chain (or the file) that an approve rule matches and no allow
+ * an approval is needed for any command in a chain, or any file, that an approve rule matches and no allow
  * rule does, so allowing `npm test` never lets `npm test && npm publish` through. Otherwise an allow rule
  * decides. Within each action the oldest rule wins.
+ *
+ * Allowing a command by wildcard doesn't allow the files it writes (`npm test*` and `npm test > .env`), but
+ * a rule for exactly this command does: that's what a lead's "Always allow this" adds.
  */
 export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCall): Evaluation<R> {
   const matched = rules.filter((rule) => ruleMatches(rule, call)).sort(oldestFirst);
@@ -133,8 +152,31 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   if (block) return { shadow, enforced: block };
 
   const allows = enforced.filter((rule) => rule.action === 'allow');
-  const { texts, path } = subjects(call);
-  const uncovered = texts.filter((text) => !allows.some((rule) => wildcardMatch(rule.pattern, text, path)));
-  const approve = enforced.find((rule) => rule.action === 'approve' && uncovered.some((text) => wildcardMatch(rule.pattern, text, path)));
+  const command = call.command?.trim();
+  const wholeCallAllowed =
+    call.toolName === 'Bash' && allows.some((rule) => toolMatches(rule.tool, 'Bash') && !/[*?]/.test(rule.pattern) && rule.pattern === command);
+  const uncovered = wholeCallAllowed ? [] : subjects(call).filter((subject) => !allows.some((rule) => covers(rule, subject)));
+  const approve = enforced.find((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
   return { shadow, enforced: approve ?? allows[0] };
+}
+
+/**
+ * The block and approve rules on files a finished shell command changed, with the first file each covers.
+ * `expected` are the files the rules were already checked on before it ran.
+ */
+export function rulesOnChanges<R extends MatchableRule>(rules: R[], changed: string[], expected: string[]): Array<{ rule: R; file: string }> {
+  const known = expected.map((path) => posix.normalize(path));
+  const files = changed
+    .map((path) => posix.normalize(path))
+    .filter((path) => !known.some((k) => k === path || path.startsWith(`${k}/`) || wildcardMatch(k, path, true)))
+    .map((text) => ({ text, path: true, tools: EDIT_TOOLS }));
+  const live = rules.filter((rule) => rule.enabled);
+  const allows = live.filter((rule) => rule.action === 'allow' && rule.mode === 'enforce');
+  return live
+    .filter((rule) => rule.action !== 'allow')
+    .sort(oldestFirst)
+    .flatMap((rule) => {
+      const file = files.find((f) => covers(rule, f) && !(rule.action === 'approve' && allows.some((allow) => covers(allow, f))));
+      return file ? [{ rule, file: file.text }] : [];
+    });
 }

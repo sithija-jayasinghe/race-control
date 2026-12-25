@@ -194,6 +194,20 @@ describe('Always allow this', () => {
     await second;
   });
 
+  it('allows exactly that command when it was held for the file it writes', async () => {
+    const first = runCommand('rm db/migrations/0001.sql');
+    const result = (await decide((await pending()).id, 'approve', lead, true)).json<ApprovalDecisionResult>();
+    await first;
+
+    const rule = (await teamRules()).find((r) => r.id === result.allowRule!.id);
+    expect(rule).toMatchObject({ tool: 'Bash', pattern: 'rm db/migrations/0001.sql', action: 'allow' });
+    expect((await runCommand('rm db/migrations/0001.sql')).body).toBe('');
+
+    const other = runCommand('rm db/migrations/0002.sql');
+    await decide((await pending()).id, 'deny');
+    expect((await other).json()).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
+  });
+
   it('adds nothing on a deny, or for a call it cannot allow exactly', async () => {
     await t.db.update(schema.rules).set({ mode: 'enforce' }).where(and(eq(schema.rules.teamId, teamId), eq(schema.rules.name, 'Publishing needs a lead')));
     const before = (await teamRules()).length;

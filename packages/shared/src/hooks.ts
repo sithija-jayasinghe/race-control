@@ -40,7 +40,8 @@ export const hookPayloadSchemas = {
   // Only updates which repo the session is in; not shown as a step.
   CwdChanged: z.looseObject({ ...common, old_cwd: z.string().max(4096).optional(), new_cwd: z.string().max(4096).optional() }),
   PreToolUse: z.looseObject({ ...common, ...toolCall }),
-  PostToolUse: z.looseObject({ ...common, ...toolCall }),
+  // `tool_response` holds the tool's output, which is never stored. See `bashChangesSchema`.
+  PostToolUse: z.looseObject({ ...common, ...toolCall, tool_response: z.unknown().optional() }),
   PostToolUseFailure: z.looseObject({
     ...common,
     ...toolCall,
@@ -51,6 +52,20 @@ export const hookPayloadSchemas = {
   Stop: z.looseObject({ ...common, stop_hook_active: z.boolean().optional() }),
   SessionEnd: z.looseObject({ ...common, reason: z.string().max(100).optional() }),
 } satisfies Record<IngestedHookEvent, z.ZodType>;
+
+/**
+ * The files a finished Bash command changed, when Claude Code recorded them (`tool_response.bashEditDiff`,
+ * v2.1.269+, public beta, best effort). Its diffs hold file contents, so only the paths are ever read.
+ */
+export const bashChangesSchema = z.object({
+  bashEditDiff: z.object({
+    changedFiles: z.array(z.string().max(4096)).max(1000).default([]),
+    /** Incomplete, a Git command that moved the working tree, or mixed up with another command's changes. */
+    unavailable: z.boolean().optional(),
+    skipped: z.boolean().optional(),
+    shared: z.boolean().optional(),
+  }),
+});
 
 export type HookPayload<E extends IngestedHookEvent> = z.infer<(typeof hookPayloadSchemas)[E]>;
 

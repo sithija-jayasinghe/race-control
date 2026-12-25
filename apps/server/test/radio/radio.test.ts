@@ -26,6 +26,16 @@ function toolCall(token: string, session: string, tool: string, file: string, re
   });
 }
 
+/** A shell command from an agent working in `~/code/api`. */
+function shell(token: string, session: string, command: string) {
+  return t.app.inject({
+    method: 'POST',
+    url: '/hooks/PreToolUse',
+    headers: { authorization: `Bearer ${token}` },
+    payload: { hook_event_name: 'PreToolUse', session_id: session, cwd: '/Users/someone/code/api', tool_name: 'Bash', tool_input: { command } },
+  });
+}
+
 /** The heads-up a reply carried, or undefined for an empty "no decision" reply. */
 async function heard(reply: ReturnType<typeof toolCall>) {
   const response = await reply;
@@ -49,6 +59,17 @@ afterEach(async () => {
 });
 
 describe('Team Radio on PreToolUse', () => {
+  it('covers files written from the shell, both ways, once per file', async () => {
+    await shell(nimalToken, 'a', 'echo x > src/a.ts');
+    await toolCall(nimalToken, 'a', 'Edit', 'src/b.ts');
+
+    expect(await heard(toolCall(kasunToken, 'b', 'Read', 'src/a.ts'))).toContain('edited `src/a.ts`');
+    // Already heard about a.ts, so this one is about b.ts. After that there's nothing new.
+    expect(await heard(shell(kasunToken, 'b', 'rm src/a.ts src/b.ts'))).toContain('edited `src/b.ts`');
+    expect(await heard(shell(kasunToken, 'b', 'rm src/a.ts src/b.ts'))).toBeUndefined();
+    expect(await heard(shell(kasunToken, 'c', 'cat src/a.ts'))).toBeUndefined();
+  });
+
   it("replies with a heads-up and no decision when someone else edited the file recently", async () => {
     await toolCall(nimalToken, 'a', 'Edit', 'src/auth/session.ts');
     t.clock.advance(2 * 60_000 + 5_000);

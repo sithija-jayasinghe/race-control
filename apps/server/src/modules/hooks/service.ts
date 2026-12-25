@@ -1,20 +1,20 @@
 import {
-  EDIT_TOOLS,
-  TEAM_RADIO_TOOLS,
+  bashChangesSchema,
   type EventDecision,
   type HookPayload,
   type IngestedHookEvent,
+  type MissedRule,
   type SessionStatus,
-  type TeamRadio,
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
-import { errorHeadline, hideHome, recordToolCall, redactSecrets } from '../../lib/redact.ts';
+import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
-import { findYellowFlags } from '../flags/repo.ts';
+import { shellWrites } from '../../lib/shell-writes.ts';
+import { editedFiles, findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
 import { findTeamRadio, radioMessage, radioName } from '../radio/service.ts';
-import { evaluateRules, type Evaluation } from '../rules/match.ts';
+import { evaluateRules, rulesOnChanges, type Evaluation } from '../rules/match.ts';
 import { findSessionView, serializeSession } from '../sessions/repo.ts';
 import type { DevTokenAuth } from '../tokens/service.ts';
 import * as repo from './repo.ts';
@@ -91,9 +91,6 @@ function compact(value: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
 }
 
-const editTools: readonly string[] = EDIT_TOOLS;
-const radioTools: readonly string[] = TEAM_RADIO_TOOLS;
-
 /** What the hook replies with, beyond "no decision". */
 export type HookOutcome = {
   /** A team rule's or a lead's decision, and the reason shown with it. */
@@ -101,12 +98,53 @@ export type HookOutcome = {
   additionalContext?: string;
 };
 
+/** The raw command of a Bash call. Never stored. */
+function bashCommand(payload: HookPayload<'PreToolUse'>): string | null {
+  return payload.tool_name === 'Bash' && typeof payload.tool_input.command === 'string' ? payload.tool_input.command : null;
+}
+
 /** Checks a tool call against the team's rules. Matches on the raw command, which is never stored. */
-async function checkRules(deps: Pick<AppDeps, 'db' | 'rules'>, teamId: string, payload: HookPayload<'PreToolUse'>, target: string | null) {
+async function checkRules(
+  deps: Pick<AppDeps, 'db' | 'rules'>,
+  teamId: string,
+  payload: HookPayload<'PreToolUse'>,
+  target: string | null,
+  writes: string[],
+) {
   const rules = await deps.rules.get(deps.db, teamId);
   if (rules.length === 0) return { shadow: [] };
-  const command = payload.tool_name === 'Bash' && typeof payload.tool_input.command === 'string' ? payload.tool_input.command : null;
-  return evaluateRules(rules, { toolName: payload.tool_name, target, command });
+  return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), writes });
+}
+
+/**
+ * The rules that cover files a finished shell command changed, but weren't checked before it ran: a script
+ * that writes files itself, or a path that couldn't be read from the command. It's too late to stop, so live
+ * rules are only reported, and shadow rules recorded as usual.
+ */
+async function checkChanges(
+  deps: Pick<AppDeps, 'db' | 'rules'>,
+  teamId: string,
+  payload: HookPayload<'PostToolUse'>,
+  base: string | undefined,
+): Promise<{ missed: MissedRule[]; shadow: Evaluation['shadow'] }> {
+  const none = { missed: [], shadow: [] };
+  if (payload.tool_name !== 'Bash') return none;
+  const diff = bashChangesSchema.safeParse(payload.tool_response).data?.bashEditDiff;
+  // Without a clean list there's no telling what this command did, so say nothing.
+  if (!diff || diff.changedFiles.length === 0 || diff.unavailable || diff.skipped || diff.shared) return none;
+  const rules = await deps.rules.get(deps.db, teamId);
+  if (rules.length === 0) return none;
+
+  const before = payload.tool_use_id
+    ? await repo.findToolCall(deps.db, teamId, payload.session_id, clean(payload.tool_use_id, 200)!)
+    : undefined;
+  // A lead let the whole command through.
+  if (before?.decision === 'allow') return none;
+  const found = rulesOnChanges(rules, recordWrites(diff.changedFiles, base), before?.writes ?? []);
+  return {
+    missed: found.filter(({ rule }) => rule.mode === 'enforce').map(({ rule, file }) => ({ rule: rule.name, file })),
+    shadow: found.filter(({ rule }) => rule.mode === 'shadow').map(({ rule }) => rule),
+  };
 }
 
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
@@ -170,8 +208,21 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const stored = toStoredEvent(event, payload, inRepo?.root ?? payload.cwd);
   const repoKey = stored.target ? (inRepo?.key ?? null) : null;
 
-  const evaluation: Evaluation =
-    event === 'PreToolUse' ? await checkRules(deps, auth.teamId, payload as HookPayload<'PreToolUse'>, stored.target) : { shadow: [] };
+  const toolCall = event === 'PreToolUse' ? (payload as HookPayload<'PreToolUse'>) : null;
+  const command = toolCall && bashCommand(toolCall);
+  const writes = command
+    ? recordWrites(shellWrites(command, { cwd: payload.cwd, root: inRepo?.root }), inRepo?.root ?? payload.cwd)
+    : [];
+  if (writes.length > 0) stored.payload.writes = writes;
+
+  const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, writes) : { shadow: [] };
+  let missed: MissedRule[] = [];
+  if (event === 'PostToolUse') {
+    const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd);
+    evaluation.shadow = changes.shadow;
+    missed = changes.missed;
+    if (missed.length > 0) stored.payload.missed = missed;
+  }
   const rule = evaluation.enforced;
   // An allow rule answers nothing: Claude Code's own permission settings still apply.
   const decision: EventDecision = rule?.action === 'block' ? 'deny' : rule?.action === 'approve' ? 'pending' : 'none';
@@ -180,6 +231,9 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   if (evaluation.shadow.length > 0) {
     stored.payload.shadow = evaluation.shadow.map((r) => ({ id: r.id, name: r.name, action: r.action }));
   }
+
+  // A blocked call never touches its files, so it raises no flag and needs no heads-up.
+  const edited = toolCall && decision !== 'deny' ? editedFiles({ toolName: stored.toolName, target: stored.target, writes }) : [];
 
   const ids = await deps.db.transaction(async (tx) => {
     const sessionId = await repo.upsertSession(tx, {
@@ -194,12 +248,13 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
       now,
     });
     // Team Radio: the heads-up is decided before the event is saved, so the event records that it carried one.
-    let about: TeamRadio['about'] = [];
-    // A blocked call never touches the file, so it needs no heads-up.
-    if (event === 'PreToolUse' && decision !== 'deny' && stored.target && repoKey && radioTools.includes(stored.toolName ?? '')) {
-      about = await findTeamRadio(tx, { teamId: auth.teamId, userId: auth.userId, sessionId, repoKey, target: stored.target, now });
-      if (about.length > 0) stored.payload.radio = { about: about.map((d) => ({ userId: d.userId, name: radioName(d) })) };
-    }
+    // Reads get one too: Claude Code reads a file before editing it.
+    const targets = stored.toolName === 'Read' && stored.target ? [stored.target] : edited;
+    const radio =
+      toolCall && decision !== 'deny' && repoKey
+        ? await findTeamRadio(tx, { teamId: auth.teamId, userId: auth.userId, sessionId, repoKey, targets, now })
+        : null;
+    if (radio) stored.payload.radio = { target: radio.target, about: radio.about.map((d) => ({ userId: d.userId, name: radioName(d) })) };
     const eventId = await repo.insertEvent(tx, {
       teamId: auth.teamId,
       sessionId,
@@ -214,7 +269,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     });
     const approvalId =
       rule && decision === 'pending' ? await insertApproval(tx, { teamId: auth.teamId, sessionId, eventId, ruleId: rule.id, now }) : null;
-    return { sessionId, eventId, about, approvalId };
+    return { sessionId, eventId, radio, approvalId };
   });
 
   // Tell the team's dashboards, after the data is saved. Only redacted metadata goes out.
@@ -230,6 +285,8 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
         toolName: stored.toolName,
         target: stored.target,
         summary: stored.summary,
+        ...(writes.length > 0 ? { writes } : {}),
+        ...(missed.length > 0 ? { missed } : {}),
         decision,
         createdAt: now.toISOString(),
       },
@@ -237,25 +294,26 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   publishEvent(decision);
 
   // An edit may raise or extend a yellow flag on that file.
-  if (event === 'PreToolUse' && decision !== 'deny' && stored.target && repoKey && editTools.includes(stored.toolName ?? '')) {
-    const [flag] = await findYellowFlags(deps.db, auth.teamId, now, { repoKey, target: stored.target });
-    if (flag) deps.bus.publish(auth.teamId, { type: 'flag', flag });
+  if (edited.length > 0 && repoKey) {
+    for (const flag of await findYellowFlags(deps.db, auth.teamId, now, { repoKey, targets: edited })) {
+      deps.bus.publish(auth.teamId, { type: 'flag', flag });
+    }
   }
 
   let additionalContext: string | undefined;
-  if (ids.about.length > 0 && stored.target && inRepo) {
+  if (ids.radio && inRepo) {
     deps.bus.publish(auth.teamId, {
       type: 'radio',
       radio: {
         eventId: ids.eventId,
         sessionId: ids.sessionId,
         repoName: inRepo.name,
-        target: stored.target,
-        about: ids.about,
+        target: ids.radio.target,
+        about: ids.radio.about,
         createdAt: now.toISOString(),
       },
     });
-    additionalContext = radioMessage(ids.about, stored.target, now);
+    additionalContext = radioMessage(ids.radio.about, ids.radio.target, now);
   }
 
   if (!rule || rule.action === 'allow') return { additionalContext };

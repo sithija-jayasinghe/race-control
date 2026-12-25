@@ -69,53 +69,78 @@ export function flagsFromEdits(edits: Edit[], windowMs = YELLOW_FLAG_WINDOW_MS):
   return flags.sort((a, b) => b.drivers[0]!.lastAt.localeCompare(a.drivers[0]!.lastAt));
 }
 
-/**
- * A team's edits inside the flag window, optionally to one file. Built only from stored metadata:
- * who, which file, when.
- */
-export async function recentEdits(
-  db: DbOrTx,
-  teamId: string,
-  now: Date,
-  file?: { repoKey: string; target: string },
-): Promise<Edit[]> {
-  const since = new Date(now.getTime() - YELLOW_FLAG_WINDOW_MS);
-  return db
-    .select({
-      sessionId: events.sessionId,
-      userId: sessions.userId,
-      userEmail: users.email,
-      userName: users.name,
-      agent: sessions.agent,
-      repoKey: events.repoKey,
-      repoName: sql<string | null>`case when ${sessions.repoKey} = ${events.repoKey} then ${sessions.repoName} end`,
-      target: events.target,
-      createdAt: events.createdAt,
-    })
-    .from(events)
-    .innerJoin(sessions, and(eq(sessions.teamId, events.teamId), eq(sessions.id, events.sessionId)))
-    .innerJoin(users, eq(users.id, sessions.userId))
-    .where(
-      and(
-        eq(events.teamId, teamId),
-        eq(sessions.teamId, teamId),
-        eq(events.type, 'PreToolUse'),
-        inArray(events.toolName, [...EDIT_TOOLS]),
-        isNotNull(events.target),
-        gte(events.createdAt, since),
-        file ? eq(events.target, file.target) : undefined,
-        file ? eq(events.repoKey, file.repoKey) : undefined,
-      ),
-    )
-    .limit(MAX_EDITS);
+/** Files in one repo. */
+export type RepoFiles = { repoKey: string; targets: string[] };
+
+/** The files a call edits in its repo: an edit tool's file, or those a shell command writes. */
+export function editedFiles(call: { toolName: string | null; target: string | null; writes: string[] }): string[] {
+  if (call.toolName === 'Bash') return call.writes.filter(isRepoFile);
+  return call.target !== null && (EDIT_TOOLS as readonly string[]).includes(call.toolName ?? '') ? [call.target] : [];
 }
 
-/** A team's current yellow flags, newest first. Pass `file` to check just one file (after an edit). */
-export async function findYellowFlags(
-  db: DbOrTx,
-  teamId: string,
-  now: Date,
-  file?: { repoKey: string; target: string },
-): Promise<YellowFlag[]> {
-  return flagsFromEdits(await recentEdits(db, teamId, now, file));
+/**
+ * Leaves out paths outside the repo (`/tmp/x`, `~/x`), wildcards, which aren't one file, and generated
+ * folders, which everyone clears on their own machine.
+ */
+const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]|(?:^|\/)(?:node_modules|dist|coverage)(?:\/|$)/.test(path);
+
+/**
+ * A team's edits inside the flag window, optionally to certain files. Built only from stored metadata:
+ * who, which file, when.
+ */
+export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?: RepoFiles): Promise<Edit[]> {
+  if (files?.targets.length === 0) return [];
+  const since = new Date(now.getTime() - YELLOW_FLAG_WINDOW_MS);
+  const columns = {
+    sessionId: events.sessionId,
+    userId: sessions.userId,
+    userEmail: users.email,
+    userName: users.name,
+    agent: sessions.agent,
+    repoKey: events.repoKey,
+    repoName: sql<string | null>`case when ${sessions.repoKey} = ${events.repoKey} then ${sessions.repoName} end`,
+    createdAt: events.createdAt,
+  };
+  const inWindow = and(
+    eq(events.teamId, teamId),
+    eq(sessions.teamId, teamId),
+    eq(events.type, 'PreToolUse'),
+    gte(events.createdAt, since),
+    files ? eq(events.repoKey, files.repoKey) : undefined,
+  );
+  const [edits, commands] = await Promise.all([
+    db
+      .select({ ...columns, target: events.target })
+      .from(events)
+      .innerJoin(sessions, and(eq(sessions.teamId, events.teamId), eq(sessions.id, events.sessionId)))
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(
+        and(
+          inWindow,
+          inArray(events.toolName, [...EDIT_TOOLS]),
+          isNotNull(events.target),
+          files ? inArray(events.target, files.targets) : undefined,
+        ),
+      )
+      .limit(MAX_EDITS),
+    db
+      .select({ ...columns, writes: sql<string[]>`${events.payloadRedacted} -> 'writes'` })
+      .from(events)
+      .innerJoin(sessions, and(eq(sessions.teamId, events.teamId), eq(sessions.id, events.sessionId)))
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(and(inWindow, sql`${events.payloadRedacted} -> 'writes' is not null`))
+      .limit(MAX_EDITS),
+  ]);
+  const wanted = files && new Set(files.targets);
+  return [
+    ...edits,
+    ...commands.flatMap(({ writes, ...command }) =>
+      writes.filter((path) => isRepoFile(path) && (!wanted || wanted.has(path))).map((target) => ({ ...command, target })),
+    ),
+  ];
+}
+
+/** A team's current yellow flags, newest first. Pass `files` to check just those (after an edit). */
+export async function findYellowFlags(db: DbOrTx, teamId: string, now: Date, files?: RepoFiles): Promise<YellowFlag[]> {
+  return flagsFromEdits(await recentEdits(db, teamId, now, files));
 }

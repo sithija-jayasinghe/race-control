@@ -54,12 +54,14 @@ export type DecideResult = ApprovalDecisionResult | 'not_found' | 'already_decid
 
 /**
  * "Always allow this": a live allow rule for exactly the approved file or command, using the approve
- * rule's tools. Null when the call has nothing exact to allow, or the team is at its rule limit.
+ * rule's tools. A command held for the file it writes gets a Bash rule, since file rules match paths. Null when the call has nothing exact to allow, or the team is at its rule limit.
  */
 async function addAllowRule(db: DbOrTx, auth: TeamAuth, approvalId: string, now: Date): Promise<ApprovalDecisionResult['allowRule']> {
   const row = await findApproval(db, auth.teamId, approvalId);
   const pattern = row && alwaysAllowPattern(row);
-  const tool = row && (await findRuleTool(db, auth.teamId, row.ruleId));
+  const ruleTool = row && (await findRuleTool(db, auth.teamId, row.ruleId));
+  const coversBash = ruleTool?.split('|').some((name) => name === 'Bash' || name === '*');
+  const tool = ruleTool && row.toolName === 'Bash' && !coversBash ? 'Bash' : ruleTool;
   if (!pattern || !tool || (await countRules(db, auth.teamId)) >= MAX_RULES) return null;
   const rule = await insertRule(db, {
     teamId: auth.teamId,

@@ -1,3 +1,4 @@
+import type { MissedRule } from '@race-control/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions, users } from '../../db/schema.ts';
@@ -68,12 +69,13 @@ export async function listRecentEvents(db: DbOrTx, teamId: string, limit: number
       summary: events.summary,
       decision: events.decision,
       createdAt: events.createdAt,
+      missed: sql<MissedRule[] | null>`${events.payloadRedacted} -> 'missed'`,
     })
     .from(events)
     .where(eq(events.teamId, teamId))
     .orderBy(desc(events.createdAt))
     .limit(limit);
-  return rows.reverse().map((e) => ({ ...e, createdAt: e.createdAt.toISOString() }));
+  return rows.reverse().map(({ missed, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), ...(missed ? { missed } : {}) }));
 }
 
 /** The detail shown on a timeline step, picked from the stored (already redacted) payload. */
@@ -107,6 +109,12 @@ function radioFrom(payload: unknown): string[] | null {
   return radio.about.map((p) => p.name).filter((name): name is string => typeof name === 'string');
 }
 
+/** The files a shell command on this step writes, and the rules it got past. */
+function filesFrom(payload: unknown): { writes?: string[]; missed?: MissedRule[] } {
+  const { writes, missed } = (payload ?? {}) as { writes?: string[]; missed?: MissedRule[] };
+  return { ...(writes ? { writes } : {}), ...(missed ? { missed } : {}) };
+}
+
 /** One session's events, oldest first: the latest `limit`, and whether older ones were left out. */
 export async function listSessionEvents(db: DbOrTx, teamId: string, sessionId: string, limit: number) {
   const rows = await db
@@ -129,6 +137,6 @@ export async function listSessionEvents(db: DbOrTx, teamId: string, sessionId: s
   const kept = rows.slice(0, limit).reverse();
   return {
     truncated,
-    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload) })),
+    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...filesFrom(payload) })),
   };
 }

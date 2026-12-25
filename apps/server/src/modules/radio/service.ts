@@ -1,5 +1,5 @@
 import type { TeamRadio } from '@race-control/shared';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events } from '../../db/schema.ts';
 import { recentEdits, toDriver } from '../flags/repo.ts';
@@ -60,32 +60,42 @@ export function radioMessage(about: Driver[], target: string, now: Date): string
 /**
  * The people a session should hear about before working on a file: others on the team whose agents edited
  * it in the same repo within the flag window, latest first. Each session hears about a file once, so
- * this returns nothing if an earlier call in the session already carried a heads-up for it.
+ * files an earlier call in the session already carried a heads-up for are left out. A shell command can
+ * touch several files; the heads-up is about the first one that has news.
  */
 export async function findTeamRadio(
   db: DbOrTx,
-  call: { teamId: string; userId: string; sessionId: string; repoKey: string; target: string; now: Date },
-): Promise<Driver[]> {
-  const [heard] = await db
-    .select({ id: events.id })
+  call: { teamId: string; userId: string; sessionId: string; repoKey: string; targets: string[]; now: Date },
+): Promise<{ target: string; about: Driver[] } | null> {
+  if (call.targets.length === 0) return null;
+  // Your own agents never get a heads-up about each other.
+  const edits = (await recentEdits(db, call.teamId, call.now, call)).filter((edit) => edit.userId !== call.userId);
+  if (edits.length === 0) return null;
+
+  // Before `radio.target` was stored, the file was always the event's own target.
+  const radioTarget = sql<string | null>`coalesce(${events.payloadRedacted} -> 'radio' ->> 'target', ${events.target})`;
+  const rows = await db
+    .select({ target: radioTarget })
     .from(events)
     .where(
       and(
         eq(events.teamId, call.teamId),
         eq(events.sessionId, call.sessionId),
-        eq(events.target, call.target),
         isNotNull(sql`${events.payloadRedacted} -> 'radio'`),
+        inArray(radioTarget, call.targets),
       ),
-    )
-    .limit(1);
-  if (heard) return [];
+    );
+  const heard = new Set(rows.map((row) => row.target));
 
-  const latest = new Map<string, Driver>();
-  for (const edit of await recentEdits(db, call.teamId, call.now, { repoKey: call.repoKey, target: call.target })) {
-    // Your own agents never get a heads-up about each other.
-    if (edit.userId === call.userId) continue;
-    const seen = latest.get(edit.userId);
-    if (!seen || edit.createdAt.toISOString() > seen.lastAt) latest.set(edit.userId, toDriver(edit));
+  for (const target of call.targets) {
+    if (heard.has(target)) continue;
+    const latest = new Map<string, Driver>();
+    for (const edit of edits) {
+      if (edit.target !== target) continue;
+      const seen = latest.get(edit.userId);
+      if (!seen || edit.createdAt.toISOString() > seen.lastAt) latest.set(edit.userId, toDriver(edit));
+    }
+    if (latest.size > 0) return { target, about: [...latest.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt)) };
   }
-  return [...latest.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  return null;
 }
