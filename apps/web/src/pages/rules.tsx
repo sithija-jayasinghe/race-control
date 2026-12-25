@@ -420,6 +420,9 @@ export function RulesPage() {
                 <RuleRow key={rule.id} rule={rule} hit={isHit(rule)} canEdit={canEdit} teamId={team.id} onEdit={() => edit(rule)} />
               ))}
             </ul>
+            <p className="px-1 text-xs text-muted-foreground">
+              File rules also cover shell commands that write files. A script that writes files itself can get past them.
+            </p>
           </>
         )}
       </div>
