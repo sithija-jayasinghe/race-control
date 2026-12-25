@@ -43,7 +43,7 @@ export function RaceControlBanner({
       <span className="flex min-w-0 items-center gap-2.5 px-3 py-1.5 text-[13px] font-bold tracking-[0.03em] uppercase sm:text-sm">
         <span className="truncate">{message}</span>
         {detail && (
-          <span className="hidden font-mono text-xs font-normal tracking-normal whitespace-nowrap normal-case text-[#8b909a] sm:inline">
+          <span className="hidden min-w-0 shrink-[20] truncate font-mono text-xs font-normal tracking-normal normal-case text-[#8b909a] sm:inline">
             {detail}
           </span>
         )}
