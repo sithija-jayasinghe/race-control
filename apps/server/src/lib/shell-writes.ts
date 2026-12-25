@@ -14,8 +14,11 @@ const MAX_FILES = 50;
 const MAX_PATH = 1000;
 /** Values one word can stand for, e.g. in `for f in a b c`. */
 const MAX_VALUES = 50;
-/** Total work, in characters expanded and variables copied. What was found by then still counts. */
-const MAX_WORK = 1_000_000;
+/**
+ * Total work, in characters read, values expanded and steps taken. What was found by then still counts.
+ * The heaviest of 2,960 real commands needed about 31,000.
+ */
+const MAX_WORK = 300_000;
 
 type Part =
   | { kind: 'text'; text: string }

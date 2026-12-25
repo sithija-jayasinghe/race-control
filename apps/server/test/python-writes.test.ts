@@ -124,3 +124,7 @@ describe('inline Python scripts', () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
+
+it('keeps what it found when a script is too much to read', () => {
+  expect(writes(`open('.env', 'w')\n${"open(f('x'), 'w')\n".repeat(15_000)}`)).toEqual(['.env']);
+});

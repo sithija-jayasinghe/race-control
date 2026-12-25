@@ -7,6 +7,8 @@
 
 /** Values one expression can stand for. */
 const MAX_VALUES = 50;
+/** Places one variable is given a value. */
+const MAX_BINDINGS = 200;
 /** Expressions inside each other. */
 const MAX_DEPTH = 12;
 const MAX_FSTRING_DEPTH = 2;
@@ -193,8 +195,11 @@ class Reader {
   }
 
   private bind(name: string, range: Range, key = this.key(name, range)) {
+    this.spend(1);
     if (SECRET_NAME.test(name)) return;
     const ranges = this.bindings.get(key) ?? [];
+    // Real scripts stay far below this.
+    if (ranges.length >= MAX_BINDINGS) return;
     ranges.push(range);
     this.bindings.set(key, ranges);
   }
@@ -293,6 +298,7 @@ class Reader {
   /** What a `for` loop goes over, one range per turn. */
   private items(range: Range, depth = 0): Item[] {
     const { script, start } = range;
+    this.spend(1);
     if (depth > MAX_DEPTH) return [];
     const text = script.text(start);
     const after = script.next(start);
@@ -517,41 +523,44 @@ class Reader {
       if (range) found.push(...this.evaluate(range));
     };
 
-    for (let i = 0; i < script.tokens.length; i++) {
-      const name = script.name(i);
-      if (!name || script.text(i + 1) !== '(' || script.text(i - 1) === 'def') continue;
-      const method = script.text(i - 1) === '.';
-      const module = method ? (script.text(i - 3) === '.' ? undefined : script.name(i - 2)) : this.imported.get(name);
+    try {
+      for (let i = 0; i < script.tokens.length; i++) {
+        const name = script.name(i);
+        if (!name || script.text(i + 1) !== '(' || script.text(i - 1) === 'def') continue;
+        const method = script.text(i - 1) === '.';
+        const module = method ? (script.text(i - 3) === '.' ? undefined : script.name(i - 2)) : this.imported.get(name);
 
-      if (name === 'open' && (!method || module === 'io' || module === 'codecs')) {
-        const { positional, named } = this.args(script, i + 1);
-        if (this.writes(named.get('mode') ?? positional[1])) addAll(named.get('file') ?? positional[0]);
-      } else if (module === 'os' && name === 'chdir') {
-        folders = [...(folders ?? []), ...this.evaluate(this.inside(script, i + 1))];
-      } else if (module && Object.hasOwn(MODULE_WRITES, module) && Object.hasOwn(MODULE_WRITES[module]!, name)) {
-        const { positional } = this.args(script, i + 1);
-        for (const at of MODULE_WRITES[module]![name]!) addAll(positional[at]);
-      } else if (method) {
-        if (PATH_WRITES.has(name)) addAll(this.receiver(i - 1));
-        else if (name === 'open') {
+        if (name === 'open' && (!method || module === 'io' || module === 'codecs')) {
           const { positional, named } = this.args(script, i + 1);
-          if (this.writes(named.get('mode') ?? positional[0])) addAll(this.receiver(i - 1));
-        } else if (name === 'rename' || name === 'replace') {
-          // `text.replace(a, b)` is on a string; a `Path`'s takes one argument.
+          if (this.writes(named.get('mode') ?? positional[1])) addAll(named.get('file') ?? positional[0]);
+        } else if (module === 'os' && name === 'chdir') {
+          folders = [...(folders ?? []), ...this.evaluate(this.inside(script, i + 1))];
+        } else if (module && Object.hasOwn(MODULE_WRITES, module) && Object.hasOwn(MODULE_WRITES[module]!, name)) {
           const { positional } = this.args(script, i + 1);
-          if (positional.length !== 1) continue;
-          addAll(this.receiver(i - 1));
-          addAll(positional[0]);
+          for (const at of MODULE_WRITES[module]![name]!) addAll(positional[at]);
+        } else if (method) {
+          if (PATH_WRITES.has(name)) addAll(this.receiver(i - 1));
+          else if (name === 'open') {
+            const { positional, named } = this.args(script, i + 1);
+            if (this.writes(named.get('mode') ?? positional[0])) addAll(this.receiver(i - 1));
+          } else if (name === 'rename' || name === 'replace') {
+            // `text.replace(a, b)` is on a string; a `Path`'s takes one argument.
+            const { positional } = this.args(script, i + 1);
+            if (positional.length !== 1) continue;
+            addAll(this.receiver(i - 1));
+            addAll(positional[0]);
+          }
         }
       }
-    }
-
-    for (const path of found) {
-      // A line of text, or a value that wasn't filled in.
-      if (!path || /[\n\0]/.test(path)) continue;
-      if (folders === undefined || /^[/~]/.test(path)) add(path);
-      // After an `os.chdir`: from there, or nothing when it isn't known.
-      else for (const folder of folders) add(`${folder}/${path}`);
+    } finally {
+      // Also when `spend` stops it part way.
+      for (const path of found) {
+        // A line of text, or a value that wasn't filled in.
+        if (!path || /[\n\0]/.test(path)) continue;
+        if (folders === undefined || /^[/~]/.test(path)) add(path);
+        // After an `os.chdir`: from there, or nothing when it isn't known.
+        else for (const folder of folders) add(`${folder}/${path}`);
+      }
     }
   }
 }
