@@ -37,6 +37,7 @@ In Formula 1, Race Control watches every car, enforces the rules and decides wha
 | 🎬 | **Simulator** | Replays realistic agent sessions, so the demo works without running real agents |
 | 📻 | **Team Radio** | Agents learn what other agents on the team are doing. If another agent just edited a file, yours gets a heads-up before touching it |
 | 🟨 | **Yellow flag** | Leads see when two developers' agents work on the same file at the same time |
+| 🏁 | **Shell-aware** | File rules also cover shell commands that write files, and report the ones that got past |
 | 👻 | **Shadow mode** | Try a new rule safely: see what it would block before it blocks anyone |
 
 ## How it works

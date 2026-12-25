@@ -104,7 +104,7 @@ Every event: `session_id`, `cwd`, `hook_event_name`, and sometimes `permission_m
 |---|---|---|
 | `SessionStart` | `source` (startup, resume, clear, compact, fork), `model`, and the repo headers | active |
 | `CwdChanged` | `new_cwd`, and the repo headers. Not stored as an event | active |
-| `PreToolUse`, `PostToolUse` | `tool_name`, `tool_input`, `tool_use_id`. `tool_response` is discarded | active |
+| `PreToolUse`, `PostToolUse` | `tool_name`, `tool_input`, `tool_use_id`. `tool_response` is discarded, except the paths in `bashEditDiff.changedFiles`, which are checked against the rules | active |
 | `PostToolUseFailure` | as above, plus the first line of `error` and `is_interrupt` | active |
 | `Stop` | none. `last_assistant_message` (Claude's reply) is discarded | idle |
 | `SessionEnd` | `reason` | ended |
@@ -154,7 +154,7 @@ type Rule = {
 
 Evaluation in the `PreToolUse` handler:
 1. Load the team's enabled rules (cached in memory, invalidated on change)
-2. Build the match target: the raw `tool_input.command` for Bash (matched in memory, never stored), and the normalised repo-relative path for file tools
+2. Build the match target: the raw `tool_input.command` for Bash (matched in memory, never stored), and the normalised repo-relative path for file tools. For Bash, also the files the command writes (see **Shell commands** below)
 3. Record every matching `shadow` rule on the event, without acting on it
 4. Of the matching `enforce` rules, a block always wins. Next comes an approval, unless an `allow` rule also matches that same file or command; in a Bash chain this is checked command by command, so allowing `npm test` never lets `npm test && npm publish` through. Then an allow. Within each action the oldest rule wins:
    - `block`: respond `deny` with the rule name as the reason
@@ -168,9 +168,16 @@ Evaluation in the `PreToolUse` handler:
 - Bash: the command is split at `&&`, `||`, `;`, `|` and new lines, and each part must match as a whole. `*` matches anything. `npm publish*` matches `pnpm build && npm publish --access public`, but not `echo "npm publish"`.
 - Everything else is literal. Tool names are case-sensitive.
 
+**Shell commands:** a file rule on any edit tool (or `*`) also covers files written from Bash, so an agent can't get past it with `echo x > .env`.
+
+- **Before it runs:** the server reads the command, never runs it, and works out which files it writes, changes or deletes: redirects, `tee`, `sed -i`, `perl -i`, `cp`, `mv`, `ln`, `rm`, `touch`, `truncate`, `dd`, `curl -o`, `wget -O`, `find -delete` and `-exec`, and `git mv`, `rm`, `restore` and `checkout --`. It follows `cd`, simple variables and `for` lists, and looks inside `sudo`, `xargs`, `sh -c`, `$(…)` and similar. These paths are matched like an edit's, and stored redacted on the event (`writes`). Acting on a folder counts as acting on what's in it.
+- **After it runs:** Claude Code can report the files a command changed (`tool_response.bashEditDiff`, v2.1.269+). If one is covered by a live rule and wasn't already checked, the rule is recorded as missed and shown as **Track limits**. Nothing is stopped, because the change has happened. Shadow rules are recorded as usual. The list is best effort and in beta: Claude Code only makes it in auto or bypass mode when it directs Claude to edit through Bash, or when `bashEditDiffEnabled` is on, and leaves out git-ignored files such as `.env`. Lists marked `shared`, `skipped` or `unavailable` are ignored. Its diffs hold file contents and are never read or stored.
+- **What gets past:** scripts that write files themselves (`python fix.py`), and paths only known while the command runs (`> $(mktemp)`). Track limits may report the first kind.
+- **Allowing:** a rule that allows a command by wildcard doesn't allow the files it writes, so `npm test*` never lets `npm test > .env` through. A rule for exactly that command does; "Always allow this" adds one, as a `Bash` rule. A block still always wins.
+
 **Managing rules:** every member sees the team's rules and can try a file or command against them; only leads add, edit, switch modes or turn rules off (never delete). A team has at most 100 rules. A change through the API clears the server's rule cache at once; changes made elsewhere (the simulator) apply within 30 seconds.
 
-New rules start in `shadow` mode, so the lead can see what a rule would catch before it blocks anyone. When a lead approves an action, they can tick "Always allow this". In the same transaction as the approval, that adds a live `allow` rule named "Allow: <target>", with the approve rule's tools and exactly that file or command as the pattern. It is offered only when there is one exact thing to allow: not for a target with a redacted secret, a `*` or `?`, a chain of commands, or one longer than a pattern can hold. At the 100-rule limit the action is still approved, and the lead is told no rule was added. Rules don't name a repo, so the allow rule applies to that path or command in any of the team's repos.
+New rules start in `shadow` mode, so the lead can see what a rule would catch before it blocks anyone. When a lead approves an action, they can tick "Always allow this". In the same transaction as the approval, that adds a live `allow` rule named "Allow: <target>", with the approve rule's tools (or `Bash`, for a command held by a file rule) and exactly that file or command as the pattern. It is offered only when there is one exact thing to allow: not for a target with a redacted secret, a `*` or `?`, a chain of commands, or one longer than a pattern can hold. At the 100-rule limit the action is still approved, and the lead is told no rule was added. Rules don't name a repo, so the allow rule applies to that path or command in any of the team's repos.
 
 **Approval wait:** keep it below the hook `timeout` (300 s in the snippet). If nobody answers, respond `deny` with "No approval within 4 minutes". This is fail-closed for actions the team flagged as risky.
 
