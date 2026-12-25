@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { pythonWrites } from './python-writes.ts';
 
 // Which files a shell command writes to, so file rules also cover edits made through Bash (SPEC section 5).
 //
@@ -13,8 +14,11 @@ const MAX_FILES = 50;
 const MAX_PATH = 1000;
 /** Values one word can stand for, e.g. in `for f in a b c`. */
 const MAX_VALUES = 50;
-/** Total work, in characters expanded and variables copied. What was found by then still counts. */
-const MAX_WORK = 1_000_000;
+/**
+ * Total work, in characters read, values expanded and steps taken. What was found by then still counts.
+ * The heaviest of 2,960 real commands needed about 31,000.
+ */
+const MAX_WORK = 300_000;
 
 type Part =
   | { kind: 'text'; text: string }
@@ -34,7 +38,7 @@ type Token =
   | { kind: 'write'; toFd: boolean }
   /** `<` and `<<<`: the next word is input, not an argument. */
   | { kind: 'read' }
-  | { kind: 'heredoc'; body: string };
+  | { kind: 'heredoc'; body: string; quoted: boolean };
 
 const SPACE = /\s/;
 const NAME = /[A-Za-z_][A-Za-z0-9_]*/y;
@@ -194,8 +198,10 @@ function tokenize(src: string): Token[] {
       i += op.length;
       if (op === '<<' || op === '<<-') {
         while (src[i] === ' ' || src[i] === '\t') i++;
+        const tagStart = i;
         const tag = readWord();
-        const token: Token = { kind: 'heredoc', body: '' };
+        // `<<'EOF'` takes the body as it is; `<<EOF` fills in variables.
+        const token: Token = { kind: 'heredoc', body: '', quoted: /['"\\]/.test(src.slice(tagStart, i)) };
         tokens.push(token);
         heredocs.push({ token, tag: tag.map((p) => (p.kind === 'text' ? p.text : '')).join(''), tabs: op === '<<-' });
       } else if (op === '<' || op === '<<<' || op === '<&') tokens.push({ kind: 'read' });
@@ -434,7 +440,8 @@ function assign(ctx: Context, state: State, word: Word, depth: number): boolean 
   return true;
 }
 
-type Command = { words: Word[]; writes: Array<{ word: Word; toFd: boolean }>; heredoc: string | null };
+type Command = { words: Word[]; writes: Array<{ word: Word; toFd: boolean }>; heredoc: Heredoc | null };
+type Heredoc = { body: string; quoted: boolean };
 
 function runCommand(ctx: Context, state: State, command: Command, depth: number) {
   const words = [...command.words];
@@ -477,15 +484,44 @@ function runCommand(ctx: Context, state: State, command: Command, depth: number)
   runArgs(ctx, state, expanded.flatMap((v) => v ?? ['']), { folder: expanded[1] === null, heredoc: command.heredoc, depth });
 }
 
+/** An inline Python script: `python3 -c '…'`, or `python3 -` with a heredoc. */
+function runPython(ctx: Context, state: State, args: string[], heredoc: Heredoc | null) {
+  let i = 0;
+  // Options before the script. `-W` and `-X` take a value.
+  while (/^-[A-Za-z]+$/.test(args[i] ?? '') && !/^-[A-Za-z]*[cm]$/.test(args[i]!)) i += /^-[A-Za-z]*[WX]$/.test(args[i]!) ? 2 : 1;
+  const inline = /^-[A-Za-z]*c$/.test(args[i] ?? '');
+  // Anything but `-` here is a script file or a module, which can't be read.
+  if (!inline && (heredoc === null || (args[i] !== undefined && args[i] !== '-'))) return;
+  const source = inline ? (args[i + 1] ?? '') : heredoc!.quoted ? heredoc!.body : fillIn(ctx, state, heredoc!.body);
+  const argv = inline ? ['-c', ...args.slice(i + 2)] : ['-', ...args.slice(i + 1)];
+  try {
+    pythonWrites(source, { argv, spend: (amount) => spend(ctx, amount), add: (path) => addFile(ctx, state, path) });
+  } catch (error) {
+    // A script this can't follow mustn't hide what the rest of the command writes.
+    if (error instanceof TooMuchWork) throw error;
+  }
+}
+
+/** The variables in an unquoted heredoc. One that isn't known becomes `\0`, which no path can hold. */
+function fillIn(ctx: Context, state: State, body: string): string {
+  spend(ctx, body.length);
+  return body.replace(/\\([$`\\])|\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})|\$\{|\$\(|`/g, (_, escaped?: string, name?: string, braced?: string) => {
+    if (escaped) return escaped;
+    const variable = name ?? braced;
+    const values = variable ? expand(ctx, state, [{ kind: 'var', name: variable, quoted: true }], 0) : null;
+    return values?.length === 1 ? values[0]! : '\0';
+  });
+}
+
 function runArgs(
   ctx: Context,
   state: State,
   argv: string[],
-  options: { folder: boolean; heredoc: string | null; depth: number },
+  options: { folder: boolean; heredoc: Heredoc | null; depth: number },
 ): void {
   let rest = argv;
   let name = posix.basename(rest[0] ?? '');
-  while (name in WRAPPERS) {
+  while (Object.hasOwn(WRAPPERS, name)) {
     let i = 1;
     for (; i < rest.length; i++) {
       const arg = rest[i]!;
@@ -502,7 +538,12 @@ function runArgs(
   if (SHELLS.has(name)) {
     const at = args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
     if (at >= 0) runScript(ctx, copyState(ctx, state), args[at + 1] ?? '', options.depth + 1);
-    else if (options.heredoc && args.every((arg) => arg.startsWith('-'))) runScript(ctx, copyState(ctx, state), options.heredoc, options.depth + 1);
+    else if (options.heredoc && args.every((arg) => arg.startsWith('-'))) runScript(ctx, copyState(ctx, state), options.heredoc.body, options.depth + 1);
+    return;
+  }
+
+  if (/^python[\d.]*$/.test(name)) {
+    runPython(ctx, state, args, options.heredoc);
     return;
   }
 
@@ -611,7 +652,7 @@ function runScript(ctx: Context, state: State, script: string, depth: number) {
       redirect = null;
     } else if (token.kind === 'write') redirect = { toFd: token.toFd };
     else if (token.kind === 'read') redirect = 'read';
-    else if (token.kind === 'heredoc') command.heredoc = token.body;
+    else if (token.kind === 'heredoc') command.heredoc = token;
     else {
       finish();
       // A subshell's `cd` and variables end with it.

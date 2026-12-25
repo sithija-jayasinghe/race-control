@@ -191,6 +191,20 @@ describe('file rules on shell commands', () => {
     expect((await run('cat .env')).body).toBe('');
   });
 
+  it('blocks an inline Python script that writes a protected file, and never stores its secrets', async () => {
+    await setRule('Never touch .env files', { mode: 'enforce' });
+
+    const response = await run("python3 - <<'EOF'\np = 'apps/web/.env'\ns = open(p).read()\nopen(p, 'w').write(s + 'A=1')\nEOF");
+    expect(response.json()).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'Blocked by team rule: Never touch .env files' },
+    });
+    expect((await lastEvent()).payloadRedacted).toMatchObject({ writes: ['apps/web/.env'] });
+
+    expect((await run("python3 - <<'EOF'\nprint(open('.env').read())\nEOF")).body).toBe('');
+    await run("python3 -c \"api_token = 'abc123'; open(f'out-{api_token}', 'w')\"");
+    expect(JSON.stringify((await lastEvent()).payloadRedacted)).not.toContain('out-abc123');
+  });
+
   it('records what shadow rules would have caught', async () => {
     expect((await run('f=db/migrations/1.sql; echo x > $f')).body).toBe('');
 
