@@ -494,7 +494,12 @@ function runPython(ctx: Context, state: State, args: string[], heredoc: Heredoc 
   if (!inline && (heredoc === null || (args[i] !== undefined && args[i] !== '-'))) return;
   const source = inline ? (args[i + 1] ?? '') : heredoc!.quoted ? heredoc!.body : fillIn(ctx, state, heredoc!.body);
   const argv = inline ? ['-c', ...args.slice(i + 2)] : ['-', ...args.slice(i + 1)];
-  pythonWrites(source, { argv, spend: (amount) => spend(ctx, amount), add: (path) => addFile(ctx, state, path) });
+  try {
+    pythonWrites(source, { argv, spend: (amount) => spend(ctx, amount), add: (path) => addFile(ctx, state, path) });
+  } catch (error) {
+    // A script this can't follow mustn't hide what the rest of the command writes.
+    if (error instanceof TooMuchWork) throw error;
+  }
 }
 
 /** The variables in an unquoted heredoc. One that isn't known becomes `\0`, which no path can hold. */

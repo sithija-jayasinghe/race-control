@@ -467,11 +467,10 @@ class Reader {
           values = this.lookup(script.name(start)!, { script, start }, depth);
           i = start + 1;
         } else {
-          if (name === 'join' && last > start) {
-            values = positional.map((arg) => this.evaluate(arg, depth + 1)).reduce((all, next) => this.combine(all, next, '/'));
-          } else if (SAME_PATH.has(name) && positional[0]) {
-            values = positional.map((arg) => this.evaluate(arg, depth + 1)).reduce((all, next) => this.combine(all, next, '/'));
-          } else return unknown;
+          const [first, ...others] = positional;
+          if (!first || !(SAME_PATH.has(name) || (name === 'join' && last > start))) return unknown;
+          values = this.evaluate(first, depth + 1);
+          for (const other of others) values = this.combine(values, this.evaluate(other, depth + 1), '/');
           i = script.next(last + 1);
         }
       } else if (script.name(start) === 'sys' && name === 'argv' && script.text(last + 1) === '[') {

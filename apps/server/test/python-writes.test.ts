@@ -94,6 +94,7 @@ describe('inline Python scripts', () => {
     ["F=.env\npython3 - <<EOF\nopen('$F', 'w')\nopen('${F}.local', 'w')\nEOF", ['.env', '.env.local']],
     ["python3 - .env x <<'EOF'\nimport sys\nopen(sys.argv[1], 'w')\nEOF", ['.env']],
     ["python3 - <<'EOF' && rm b\nopen('a', 'w')\nEOF", ['a', 'b']],
+    [`python3 -c "open(os.path.join(), 'w')"; echo x > .env`, ['.env']],
     // Not filled in, not known, or not the script.
     ["F=.env\npython3 - <<'EOF'\nopen('$F', 'w')\nEOF", ['$F']],
     ["python3 - <<EOF\nopen('$UNKNOWN/.env', 'w')\nEOF", []],
