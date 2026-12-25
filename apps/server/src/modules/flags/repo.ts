@@ -78,8 +78,11 @@ export function editedFiles(call: { toolName: string | null; target: string | nu
   return call.target !== null && (EDIT_TOOLS as readonly string[]).includes(call.toolName ?? '') ? [call.target] : [];
 }
 
-/** Leaves out paths outside the repo (`/tmp/x`, `~/x`) and wildcards, which aren't one file. */
-const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]/.test(path);
+/**
+ * Leaves out paths outside the repo (`/tmp/x`, `~/x`), wildcards, which aren't one file, and generated
+ * folders, which everyone clears on their own machine.
+ */
+const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]|(?:^|\/)(?:node_modules|dist|coverage)(?:\/|$)/.test(path);
 
 /**
  * A team's edits inside the flag window, optionally to certain files. Built only from stored metadata:

@@ -71,8 +71,8 @@ describe('GET /teams/:teamId/flags', () => {
     t.bus.subscribe(teamId, (m) => live.push(m));
     await toolCall(leadToken, 'a', 'Edit', 'src/app.ts');
     await shell(devToken, 'b', "sed -i '' 's/a/b/' src/app.ts src/other.ts");
-    await shell(leadToken, 'a', 'cat src/other.ts; rm src/other.ts /tmp/x src/*.js');
-    await shell(devToken, 'b', 'rm /tmp/x src/*.js');
+    await shell(leadToken, 'a', 'cat src/other.ts; rm -rf src/other.ts /tmp/x src/*.js apps/web/dist');
+    await shell(devToken, 'b', 'rm -rf /tmp/x src/*.js apps/web/dist');
 
     expect((await flags()).map((f) => f.target).sort()).toEqual(['src/app.ts', 'src/other.ts']);
     expect(live.filter((m) => m.type === 'flag').map((m) => m.flag.target)).toEqual(['src/app.ts', 'src/other.ts']);
