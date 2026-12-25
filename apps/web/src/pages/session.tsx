@@ -46,10 +46,11 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: fal
 
 /**
  * Steps worth showing: every tool call, failures, and the session's milestones. Successful results
- * (PostToolUse) are left out because the call above them already says what happened.
+ * (PostToolUse) are left out because the call above them already says what happened, unless the call got
+ * past a rule.
  */
 export function timelineSteps(events: TimelineEvent[]): TimelineEvent[] {
-  return events.filter((e) => e.type !== 'PostToolUse');
+  return events.filter((e) => e.type !== 'PostToolUse' || e.missed?.length);
 }
 
 /** Adds steps that arrived on the live channel since the timeline was loaded. */
@@ -79,6 +80,11 @@ function Step({ event, flagged, radio }: { event: TimelineEvent; flagged: boolea
     Icon = X;
     tone = 'text-flag-red';
   }
+  const missed = event.missed ?? [];
+  if (missed.length > 0) {
+    Icon = Flag;
+    label = `${[...new Set(missed.map((m) => m.file))].join(', ')} changed`;
+  }
   if (flagged) tone = 'text-flag-yellow';
   if (event.decision === 'deny') tone = 'text-flag-red';
   if (event.decision === 'pending') tone = 'text-flag-blue';
@@ -91,9 +97,15 @@ function Step({ event, flagged, radio }: { event: TimelineEvent; flagged: boolea
         <span className={cn('block truncate font-mono text-xs', tone)}>
           {label}
           {flagged && <span className="broadcast ml-2 rounded bg-flag-yellow px-1 text-[10px] text-[#0b0c0f]">Yellow flag</span>}
+          {missed.length > 0 && <span className="broadcast ml-2 rounded bg-foreground px-1 text-[10px] text-background">Track limits</span>}
           {radio && <span className="broadcast ml-2 rounded bg-f1 px-1 text-[10px] text-white">Team radio</span>}
         </span>
         {event.detail && <span className="block truncate font-mono text-[11px] text-muted-foreground">{event.detail}</span>}
+        {missed.length > 0 && (
+          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+            Already done, not stopped. {missed.length === 1 ? 'Rule' : 'Rules'}: {missed.map((m) => m.rule).join(', ')}
+          </span>
+        )}
         {radio && (
           <span className="block truncate font-mono text-[11px] text-muted-foreground">
             Heads-up: {radioNames(radio)} edited {event.toolName === 'Bash' ? 'a file it writes' : 'this file'} recently
