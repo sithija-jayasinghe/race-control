@@ -421,7 +421,7 @@ export function RulesPage() {
               ))}
             </ul>
             <p className="px-1 text-xs text-muted-foreground">
-              File rules also cover shell commands that write files. A script that writes files itself can get past them.
+              File rules also cover shell commands and inline Python that write files. Script files can get past them.
             </p>
           </>
         )}
