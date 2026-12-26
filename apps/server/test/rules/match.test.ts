@@ -1,6 +1,7 @@
 import { STARTER_RULES } from '@race-control/shared';
 import { describe, expect, it } from 'vitest';
 import { commandParts } from '@race-control/shared';
+import { readShell } from '../../src/lib/shell-writes.ts';
 import { evaluateRules, ruleMatches, wildcardMatch, type MatchableRule } from '../../src/modules/rules/match.ts';
 
 let nextId = 0;
@@ -190,6 +191,69 @@ describe('evaluateRules', () => {
   it('decides nothing when only shadow rules, or no rules, match', () => {
     expect(evaluateRules([rule({ mode: 'shadow' })], edit('a.ts')).enforced).toBeUndefined();
     expect(evaluateRules([rule({ pattern: 'b.ts' })], edit('a.ts'))).toEqual({ shadow: [], enforced: undefined });
+  });
+});
+
+describe('commands the shell reader finds', () => {
+  const run = (command: string) => ({ ...bash(command), ...readShell(command) });
+  const starters = STARTER_RULES.map((r) => rule({ ...r }));
+
+  it.each([
+    'sudo npm publish',
+    'NPM_TOKEN=x npm publish',
+    'env A=1 npm publish',
+    'npm run build & npm publish',
+    '(npm publish)',
+    '{ npm publish; }',
+    'if true; then npm publish; fi',
+    'time npm publish',
+    'nohup npm publish &',
+    'command npm publish',
+    'bash -c "npm publish"',
+    'echo $(npm publish)',
+    'eval "npm publish"',
+    'npm  publish',
+    'npm "publish"',
+    '/usr/local/bin/npm publish',
+    'git -C api push --force origin main',
+    'sudo git push origin main --force',
+    'sudo rm -rf /',
+    'rm  -rf  /',
+    'rm -rf / 2>/dev/null',
+  ])('are checked by the starter rules: %s', (command) => {
+    expect(evaluateRules(starters, run(command)).enforced).toBeDefined();
+  });
+
+  it.each(['echo "npm publish"', 'git commit -m "npm publish"', 'npm test 2>&1', 'grep -r "npm publish" docs', 'git push origin main &', 'sudo rm -rf /tmp/x'])(
+    'leave harmless commands alone: %s',
+    (command) => {
+      expect(evaluateRules(starters, run(command)).enforced).toBeUndefined();
+    },
+  );
+
+  it('are never let through by allowing another command next to them', () => {
+    const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
+    const test = rule({ action: 'allow', tool: 'Bash', pattern: 'npm test*' });
+    for (const command of ['npm test & npm publish', 'npm test $(npm publish)', 'sudo npm test & sudo npm publish']) {
+      expect(evaluateRules([publish, test], run(command)).enforced).toBe(publish);
+    }
+  });
+
+  it('go through when the command around them is allowed, but not the other way round', () => {
+    const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
+    const outer = rule({ action: 'allow', tool: 'Bash', pattern: 'sudo npm publish*' });
+    expect(evaluateRules([publish, outer], run('cd api & sudo npm publish --dry-run')).enforced).toBe(outer);
+
+    const sudo = rule({ action: 'approve', tool: 'Bash', pattern: 'sudo *' });
+    const inner = rule({ action: 'allow', tool: 'Bash', pattern: 'npm test*' });
+    expect(evaluateRules([sudo, inner], run('cd api & sudo npm test')).enforced).toBe(sudo);
+  });
+
+  it("aren't covered by an exact allow rule when an argument is unknown", () => {
+    const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
+    const exact = rule({ action: 'allow', tool: 'Bash', pattern: 'npm publish' });
+    expect(evaluateRules([publish, exact], run('cd api && npm publish')).enforced).toBe(exact);
+    expect(evaluateRules([publish, exact], run('cd api & npm publish $ARGS')).enforced).toBe(publish);
   });
 });
 

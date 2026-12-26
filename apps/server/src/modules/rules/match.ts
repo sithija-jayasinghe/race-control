@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { commandParts, EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
+import type { ShellCommand } from '../../lib/shell-writes.ts';
 
 // Rule matching (SPEC section 5). Patterns are wildcards, never user-written regular expressions, and
 // are matched by a small dynamic-programming loop that takes time proportional to pattern × text, so
@@ -17,10 +18,10 @@ export type MatchableRule = {
 };
 
 /**
- * What a tool call is matched on: the repo-relative path for file tools; for Bash, the raw command and the
- * files it writes to.
+ * What a tool call is matched on: the repo-relative path for file tools; for Bash, the raw command, the
+ * commands the shell reader found in it and the files it writes to.
  */
-export type ToolCall = { toolName: string; target: string | null; command: string | null; writes?: string[] };
+export type ToolCall = { toolName: string; target: string | null; command: string | null; commands?: ShellCommand[]; writes?: string[] };
 
 type Token =
   | { kind: 'char'; char: string }
@@ -57,6 +58,8 @@ function tokenize(pattern: string, path: boolean): Token[] {
 
 /** True if `pattern` matches all of `text`. `path` decides whether `*` and `?` stop at `/`. */
 export function wildcardMatch(pattern: string, text: string, path: boolean): boolean {
+  // Most commands don't start like the pattern does.
+  if (!text.startsWith(/^[^*?]*/.exec(pattern)![0])) return false;
   const n = text.length;
   // reach[j]: the tokens so far can match exactly the first j characters.
   let reach = new Uint8Array(n + 1);
@@ -100,15 +103,25 @@ function toolMatches(ruleTool: string, toolName: string): boolean {
 }
 
 /** One thing a call does: runs a command in a Bash chain, or touches a file. */
-type Subject = { text: string; path: boolean; tools: readonly string[] };
+type Subject = {
+  text: string;
+  path: boolean;
+  tools: readonly string[];
+  /** For a command inside another (`sudo npm publish`): the outer forms. Allowing one allows this too. */
+  outer?: string[];
+};
 
 function subjects(call: ToolCall): Subject[] {
   if (call.toolName !== 'Bash') {
     // `src/../.env` is still `.env`.
     return call.target === null ? [] : [{ text: posix.normalize(call.target), path: true, tools: [call.toolName] }];
   }
+  // As typed, whatever the reader made of it, and as the reader understood it.
+  const typed = call.command === null ? [] : commandParts(call.command);
+  const read = (call.commands ?? []).filter(({ text, outer }) => outer.length > 0 || !typed.includes(text));
   return [
-    ...(call.command === null ? [] : commandParts(call.command)).map((text) => ({ text, path: false, tools: ['Bash'] })),
+    ...typed.map((text) => ({ text, path: false, tools: ['Bash'] })),
+    ...read.map(({ text, outer }) => ({ text, outer, path: false, tools: ['Bash'] })),
     // Writing a file from the shell is an edit, so rules on any of the edit tools cover it.
     ...(call.writes ?? []).map((text) => ({ text: posix.normalize(text), path: true, tools: EDIT_TOOLS })),
   ];
@@ -119,6 +132,11 @@ function covers(rule: MatchableRule, subject: Subject): boolean {
   if (wildcardMatch(rule.pattern, subject.text, subject.path)) return true;
   // `rm -rf db/migrations` touches everything `db/migrations/**` covers. Only a shell command acts on a folder.
   return subject.tools === EDIT_TOOLS && wildcardMatch(rule.pattern, `${subject.text}/`, true);
+}
+
+/** Whether an allow rule lets this through: it covers it, or the whole command it's part of (`sudo npm publish`). */
+function allowed(rule: MatchableRule, subject: Subject): boolean {
+  return covers(rule, subject) || (subject.outer ?? []).some((text) => covers(rule, { ...subject, text }));
 }
 
 export function ruleMatches(rule: MatchableRule, call: ToolCall): boolean {
@@ -159,7 +177,7 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   const command = call.command?.trim();
   const wholeCallAllowed =
     call.toolName === 'Bash' && allows.some((rule) => toolMatches(rule.tool, 'Bash') && !/[*?]/.test(rule.pattern) && rule.pattern === command);
-  const uncovered = wholeCallAllowed ? [] : subjects(call).filter((subject) => !allows.some((rule) => covers(rule, subject)));
+  const uncovered = wholeCallAllowed ? [] : subjects(call).filter((subject) => !allows.some((rule) => allowed(rule, subject)));
   const approves = enforced.filter((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
   const approve = approves[0];
   if (!approve) return { shadow, enforced: allows[0] };
