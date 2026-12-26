@@ -1,7 +1,8 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { activeFlags, overlapKey, upsertFlag } from '../src/lib/flags.ts';
+import { activeFlags, flagsKey, overlapKey, upsertFlag } from '../src/lib/flags.ts';
 import { TEAM, TEAMMATE, agentSession, fakeServer, liveEvent, renderApp, yellowFlag } from './helpers.tsx';
 import { FakeWebSocket } from './setup.ts';
 
@@ -9,7 +10,9 @@ const nimal = () => agentSession({ userId: TEAMMATE.id, userEmail: TEAMMATE.emai
 const kasun = () => agentSession({ userName: 'Kasun' });
 
 /** Opens the live channel and waits for the re-fetch it triggers, so that can't replace what arrives next. */
-async function connectedSocket(server: ReturnType<typeof fakeServer>) {
+async function connectedSocket(server: ReturnType<typeof fakeServer>, queryClient: QueryClient) {
+  // While the first fetch is still going, opening the channel doesn't start another.
+  await waitFor(() => expect(queryClient.getQueryData(flagsKey(TEAM.id))).toBeDefined());
   await waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(0));
   const socket = FakeWebSocket.latest();
   act(() => socket.open());
@@ -38,10 +41,10 @@ describe('yellow flags on the Pit wall', () => {
     const server = fakeServer({ signedIn: true });
     const [a, b] = [nimal(), kasun()];
     server.state.sessions.set(TEAM.id, [a, b]);
-    renderApp(`/t/${TEAM.id}`);
+    const { queryClient } = renderApp(`/t/${TEAM.id}`);
     await screen.findByRole('region', { name: 'Timing tower' });
     expect(screen.queryByRole('region', { name: 'Race Control' })).not.toBeInTheDocument();
-    const socket = await connectedSocket(server);
+    const socket = await connectedSocket(server, queryClient);
 
     act(() => socket.receive({ type: 'flag', flag: yellowFlag([a, b], 'README.md') }));
 
@@ -54,8 +57,8 @@ describe('yellow flags on the Pit wall', () => {
     const c = agentSession({ userName: 'Amaya' });
     server.state.sessions.set(TEAM.id, [a, b, c]);
     server.state.flags.set(TEAM.id, [yellowFlag([a, b])]);
-    renderApp(`/t/${TEAM.id}`);
-    const socket = await connectedSocket(server);
+    const { queryClient } = renderApp(`/t/${TEAM.id}`);
+    const socket = await connectedSocket(server, queryClient);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('region', { name: 'Race Control' })).not.toBeInTheDocument();
