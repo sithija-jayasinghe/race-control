@@ -1,0 +1,1946 @@
+{
+ "startedAt": "2026-10-28T09:00:00.000Z",
+ "decidedAt": "2026-10-28T09:00:45.000Z",
+ "race": [
+  {
+   "at": 0,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:00.000Z",
+     "endedAt": null,
+     "lastAction": "session startup",
+     "toolCalls": 0
+    }
+   }
+  },
+  {
+   "at": 0,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "SessionStart",
+     "toolName": null,
+     "target": null,
+     "summary": "session startup",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:00.000Z"
+    }
+   }
+  },
+  {
+   "at": 1000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:01.000Z",
+     "endedAt": null,
+     "lastAction": "session startup",
+     "toolCalls": 0
+    }
+   }
+  },
+  {
+   "at": 1000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000006",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "SessionStart",
+     "toolName": null,
+     "target": null,
+     "summary": "session startup",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:01.000Z"
+    }
+   }
+  },
+  {
+   "at": 1500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:01.500Z",
+     "endedAt": null,
+     "lastAction": "read src/auth/session.ts",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 1500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000007",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PreToolUse",
+     "toolName": "Read",
+     "target": "src/auth/session.ts",
+     "summary": "read src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:01.500Z"
+    }
+   }
+  },
+  {
+   "at": 2400,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:02.400Z",
+     "endedAt": null,
+     "lastAction": "read src/auth/session.ts",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 2400,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000008",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PostToolUse",
+     "toolName": "Read",
+     "target": "src/auth/session.ts",
+     "summary": "read src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:02.400Z"
+    }
+   }
+  },
+  {
+   "at": 2500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:02.500Z",
+     "endedAt": null,
+     "lastAction": "session startup",
+     "toolCalls": 0
+    }
+   }
+  },
+  {
+   "at": 2500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000011",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "SessionStart",
+     "toolName": null,
+     "target": null,
+     "summary": "session startup",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:02.500Z"
+    }
+   }
+  },
+  {
+   "at": 3500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:03.500Z",
+     "endedAt": null,
+     "lastAction": "read src/pages/pit-wall.tsx",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 3500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000012",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PreToolUse",
+     "toolName": "Read",
+     "target": "src/pages/pit-wall.tsx",
+     "summary": "read src/pages/pit-wall.tsx",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:03.500Z"
+    }
+   }
+  },
+  {
+   "at": 4000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:04.000Z",
+     "endedAt": null,
+     "lastAction": "grep refreshToken in src",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 4000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000013",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PreToolUse",
+     "toolName": "Grep",
+     "target": "src",
+     "summary": "grep refreshToken in src",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:04.000Z"
+    }
+   }
+  },
+  {
+   "at": 4400,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:04.400Z",
+     "endedAt": null,
+     "lastAction": "read src/pages/pit-wall.tsx",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 4400,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000014",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PostToolUse",
+     "toolName": "Read",
+     "target": "src/pages/pit-wall.tsx",
+     "summary": "read src/pages/pit-wall.tsx",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:04.400Z"
+    }
+   }
+  },
+  {
+   "at": 4900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:04.900Z",
+     "endedAt": null,
+     "lastAction": "grep refreshToken in src",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 4900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000015",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PostToolUse",
+     "toolName": "Grep",
+     "target": "src",
+     "summary": "grep refreshToken in src",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:04.900Z"
+    }
+   }
+  },
+  {
+   "at": 5000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:05.000Z",
+     "endedAt": null,
+     "lastAction": "session startup",
+     "toolCalls": 0
+    }
+   }
+  },
+  {
+   "at": 5000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000018",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "SessionStart",
+     "toolName": null,
+     "target": null,
+     "summary": "session startup",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:05.000Z"
+    }
+   }
+  },
+  {
+   "at": 7000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:07.000Z",
+     "endedAt": null,
+     "lastAction": "session startup",
+     "toolCalls": 0
+    }
+   }
+  },
+  {
+   "at": 7000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000021",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "SessionStart",
+     "toolName": null,
+     "target": null,
+     "summary": "session startup",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:07.000Z"
+    }
+   }
+  },
+  {
+   "at": 8000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:08.000Z",
+     "endedAt": null,
+     "lastAction": "read db/schema.ts",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 8000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000022",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PreToolUse",
+     "toolName": "Read",
+     "target": "db/schema.ts",
+     "summary": "read db/schema.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:08.000Z"
+    }
+   }
+  },
+  {
+   "at": 8900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:08.900Z",
+     "endedAt": null,
+     "lastAction": "read db/schema.ts",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 8900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000023",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PostToolUse",
+     "toolName": "Read",
+     "target": "db/schema.ts",
+     "summary": "read db/schema.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:08.900Z"
+    }
+   }
+  },
+  {
+   "at": 9000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:09.000Z",
+     "endedAt": null,
+     "lastAction": "edit src/auth/session.ts",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 9000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000024",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PreToolUse",
+     "toolName": "Edit",
+     "target": "src/auth/session.ts",
+     "summary": "edit src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:09.000Z"
+    }
+   }
+  },
+  {
+   "at": 10000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:10.000Z",
+     "endedAt": null,
+     "lastAction": "edit src/pages/pit-wall.tsx",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 10000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000025",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PreToolUse",
+     "toolName": "Edit",
+     "target": "src/pages/pit-wall.tsx",
+     "summary": "edit src/pages/pit-wall.tsx",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:10.000Z"
+    }
+   }
+  },
+  {
+   "at": 10200,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:10.200Z",
+     "endedAt": null,
+     "lastAction": "edit src/auth/session.ts",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 10200,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000026",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PostToolUse",
+     "toolName": "Edit",
+     "target": "src/auth/session.ts",
+     "summary": "edit src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:10.200Z"
+    }
+   }
+  },
+  {
+   "at": 10500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:10.500Z",
+     "endedAt": null,
+     "lastAction": "read src/auth/session.ts",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 10500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000027",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "PreToolUse",
+     "toolName": "Read",
+     "target": "src/auth/session.ts",
+     "summary": "read src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:10.500Z"
+    }
+   }
+  },
+  {
+   "at": 10500,
+   "message": {
+    "type": "radio",
+    "radio": {
+     "eventId": "00000000-0000-4000-8000-000000000027",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "repoName": "buildflow-api",
+     "target": "src/auth/session.ts",
+     "about": [
+      {
+       "sessionId": "00000000-0000-4000-8000-000000000001",
+       "userId": "00000000-0000-4000-8000-000000000002",
+       "userEmail": "nimal@demo.racecontrol.test",
+       "userName": "Nimal",
+       "agent": "claude_code",
+       "lastAt": "2026-10-28T09:00:09.000Z"
+      }
+     ],
+     "createdAt": "2026-10-28T09:00:10.500Z"
+    }
+   }
+  },
+  {
+   "at": 10900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:10.900Z",
+     "endedAt": null,
+     "lastAction": "edit src/pages/pit-wall.tsx",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 10900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000028",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PostToolUse",
+     "toolName": "Edit",
+     "target": "src/pages/pit-wall.tsx",
+     "summary": "edit src/pages/pit-wall.tsx",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:10.900Z"
+    }
+   }
+  },
+  {
+   "at": 11400,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:11.400Z",
+     "endedAt": null,
+     "lastAction": "read src/auth/session.ts",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 11400,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000029",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "PostToolUse",
+     "toolName": "Read",
+     "target": "src/auth/session.ts",
+     "summary": "read src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:11.400Z"
+    }
+   }
+  },
+  {
+   "at": 12000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:12.000Z",
+     "endedAt": null,
+     "lastAction": "edit .env",
+     "toolCalls": 1
+    }
+   }
+  },
+  {
+   "at": 12000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000030",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "PreToolUse",
+     "toolName": "Edit",
+     "target": ".env",
+     "summary": "edit .env",
+     "decision": "deny",
+     "createdAt": "2026-10-28T09:00:12.000Z"
+    }
+   }
+  },
+  {
+   "at": 13000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:13.000Z",
+     "endedAt": null,
+     "lastAction": "edit src/auth/session.ts",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 13000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000031",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "PreToolUse",
+     "toolName": "Edit",
+     "target": "src/auth/session.ts",
+     "summary": "edit src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:13.000Z"
+    }
+   }
+  },
+  {
+   "at": 13000,
+   "message": {
+    "type": "flag",
+    "flag": {
+     "id": "github.com/buildflow/buildflow-api:src/auth/session.ts",
+     "repoName": "buildflow-api",
+     "target": "src/auth/session.ts",
+     "drivers": [
+      {
+       "sessionId": "00000000-0000-4000-8000-000000000009",
+       "userId": "00000000-0000-4000-8000-000000000010",
+       "userEmail": "kasun@demo.racecontrol.test",
+       "userName": "Kasun",
+       "agent": "claude_code",
+       "lastAt": "2026-10-28T09:00:13.000Z"
+      },
+      {
+       "sessionId": "00000000-0000-4000-8000-000000000001",
+       "userId": "00000000-0000-4000-8000-000000000002",
+       "userEmail": "nimal@demo.racecontrol.test",
+       "userName": "Nimal",
+       "agent": "claude_code",
+       "lastAt": "2026-10-28T09:00:09.000Z"
+      }
+     ],
+     "expiresAt": "2026-10-28T09:30:09.000Z"
+    }
+   }
+  },
+  {
+   "at": 14000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:14.000Z",
+     "endedAt": null,
+     "lastAction": "write db/migrations/0042_users.sql",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 14000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000032",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PreToolUse",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "decision": "pending",
+     "createdAt": "2026-10-28T09:00:14.000Z"
+    }
+   }
+  },
+  {
+   "at": 14000,
+   "message": {
+    "type": "approval",
+    "approval": {
+     "id": "00000000-0000-4000-8000-000000000033",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "eventId": "00000000-0000-4000-8000-000000000032",
+     "status": "pending",
+     "ruleId": "00000000-0000-4000-8000-000000000034",
+     "ruleName": "Migrations need a lead",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "files": [],
+     "requestedAt": "2026-10-28T09:00:14.000Z",
+     "decidedAt": null,
+     "expiresAt": "2026-10-28T09:04:14.000Z",
+     "decidedBy": null
+    }
+   }
+  },
+  {
+   "at": 14500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:14.500Z",
+     "endedAt": null,
+     "lastAction": "edit src/auth/session.ts",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 14500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000035",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "PostToolUse",
+     "toolName": "Edit",
+     "target": "src/auth/session.ts",
+     "summary": "edit src/auth/session.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:14.500Z"
+    }
+   }
+  },
+  {
+   "at": 15000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:15.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm test",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 15000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000036",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PreToolUse",
+     "toolName": "Bash",
+     "target": "pnpm test",
+     "summary": "bash pnpm test",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:15.000Z"
+    }
+   }
+  },
+  {
+   "at": 16000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:16.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm test -- auth",
+     "toolCalls": 4
+    }
+   }
+  },
+  {
+   "at": 16000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000037",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PreToolUse",
+     "toolName": "Bash",
+     "target": "pnpm test -- auth",
+     "summary": "bash pnpm test -- auth",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:16.000Z"
+    }
+   }
+  },
+  {
+   "at": 18000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:18.000Z",
+     "endedAt": null,
+     "lastAction": "bash curl -H \"Authorization: Bearer [REDACTED]\" https://api.stripe.com/v1/charges",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 18000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000038",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "PreToolUse",
+     "toolName": "Bash",
+     "target": "curl -H \"Authorization: Bearer [REDACTED]\" https://api.stripe.com/v1/charges",
+     "summary": "bash curl -H \"Authorization: Bearer [REDACTED]\" https://api.stripe.com/v1/charges",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:18.000Z"
+    }
+   }
+  },
+  {
+   "at": 19500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:19.500Z",
+     "endedAt": null,
+     "lastAction": "bash curl -H \"Authorization: Bearer [REDACTED]\" https://api.stripe.com/v1/charges",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 19500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000039",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "PostToolUse",
+     "toolName": "Bash",
+     "target": "curl -H \"Authorization: Bearer [REDACTED]\" https://api.stripe.com/v1/charges",
+     "summary": "bash curl -H \"Authorization: Bearer [REDACTED]\" https://api.stripe.com/v1/charges",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:19.500Z"
+    }
+   }
+  },
+  {
+   "at": 20000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:20.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm test -- auth",
+     "toolCalls": 4
+    }
+   }
+  },
+  {
+   "at": 20000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000040",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PostToolUse",
+     "toolName": "Bash",
+     "target": "pnpm test -- auth",
+     "summary": "bash pnpm test -- auth",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:20.000Z"
+    }
+   }
+  },
+  {
+   "at": 20000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:20.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm lint",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 20000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000041",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "PreToolUse",
+     "toolName": "Bash",
+     "target": "pnpm lint",
+     "summary": "bash pnpm lint",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:20.000Z"
+    }
+   }
+  },
+  {
+   "at": 20000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:20.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm test · failed",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 20000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000042",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PostToolUseFailure",
+     "toolName": "Bash",
+     "target": "pnpm test",
+     "summary": "bash pnpm test · failed",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:20.000Z"
+    }
+   }
+  },
+  {
+   "at": 22500,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:22.500Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm lint",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 22500,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000043",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "PostToolUse",
+     "toolName": "Bash",
+     "target": "pnpm lint",
+     "summary": "bash pnpm lint",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:22.500Z"
+    }
+   }
+  },
+  {
+   "at": 24000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:24.000Z",
+     "endedAt": null,
+     "lastAction": "edit src/pages/pit-wall.tsx",
+     "toolCalls": 4
+    }
+   }
+  },
+  {
+   "at": 24000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000044",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PreToolUse",
+     "toolName": "Edit",
+     "target": "src/pages/pit-wall.tsx",
+     "summary": "edit src/pages/pit-wall.tsx",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:24.000Z"
+    }
+   }
+  },
+  {
+   "at": 24900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:24.900Z",
+     "endedAt": null,
+     "lastAction": "edit src/pages/pit-wall.tsx",
+     "toolCalls": 4
+    }
+   }
+  },
+  {
+   "at": 24900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000045",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PostToolUse",
+     "toolName": "Edit",
+     "target": "src/pages/pit-wall.tsx",
+     "summary": "edit src/pages/pit-wall.tsx",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:24.900Z"
+    }
+   }
+  },
+  {
+   "at": 26000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:26.000Z",
+     "endedAt": null,
+     "lastAction": "edit src/auth/refresh.ts",
+     "toolCalls": 5
+    }
+   }
+  },
+  {
+   "at": 26000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000046",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PreToolUse",
+     "toolName": "Edit",
+     "target": "src/auth/refresh.ts",
+     "summary": "edit src/auth/refresh.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:26.000Z"
+    }
+   }
+  },
+  {
+   "at": 26900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:26.900Z",
+     "endedAt": null,
+     "lastAction": "edit src/auth/refresh.ts",
+     "toolCalls": 5
+    }
+   }
+  },
+  {
+   "at": 26900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000047",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "PostToolUse",
+     "toolName": "Edit",
+     "target": "src/auth/refresh.ts",
+     "summary": "edit src/auth/refresh.ts",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:26.900Z"
+    }
+   }
+  },
+  {
+   "at": 27000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:27.000Z",
+     "endedAt": null,
+     "lastAction": "fetch https://docs.stripe.com/api",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 27000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000048",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "PreToolUse",
+     "toolName": "WebFetch",
+     "target": "https://docs.stripe.com/api",
+     "summary": "fetch https://docs.stripe.com/api",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:27.000Z"
+    }
+   }
+  },
+  {
+   "at": 27900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:27.900Z",
+     "endedAt": null,
+     "lastAction": "fetch https://docs.stripe.com/api",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 27900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000049",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "PostToolUse",
+     "toolName": "WebFetch",
+     "target": "https://docs.stripe.com/api",
+     "summary": "fetch https://docs.stripe.com/api",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:27.900Z"
+    }
+   }
+  },
+  {
+   "at": 29000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:29.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm test",
+     "toolCalls": 5
+    }
+   }
+  },
+  {
+   "at": 29000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000050",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PreToolUse",
+     "toolName": "Bash",
+     "target": "pnpm test",
+     "summary": "bash pnpm test",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:29.000Z"
+    }
+   }
+  },
+  {
+   "at": 30000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "userId": "00000000-0000-4000-8000-000000000010",
+     "userEmail": "kasun@demo.racecontrol.test",
+     "userName": "Kasun",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "idle",
+     "startedAt": "2026-10-28T09:00:02.500Z",
+     "lastEventAt": "2026-10-28T09:00:30.000Z",
+     "endedAt": null,
+     "lastAction": "finished responding",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 30000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000051",
+     "sessionId": "00000000-0000-4000-8000-000000000009",
+     "type": "Stop",
+     "toolName": null,
+     "target": null,
+     "summary": "finished responding",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:30.000Z"
+    }
+   }
+  },
+  {
+   "at": 33000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "idle",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:33.000Z",
+     "endedAt": null,
+     "lastAction": "finished responding",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 33000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000052",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "Stop",
+     "toolName": null,
+     "target": null,
+     "summary": "finished responding",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:33.000Z"
+    }
+   }
+  },
+  {
+   "at": 34000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "userId": "00000000-0000-4000-8000-000000000002",
+     "userEmail": "nimal@demo.racecontrol.test",
+     "userName": "Nimal",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "idle",
+     "startedAt": "2026-10-28T09:00:00.000Z",
+     "lastEventAt": "2026-10-28T09:00:34.000Z",
+     "endedAt": null,
+     "lastAction": "finished responding",
+     "toolCalls": 5
+    }
+   }
+  },
+  {
+   "at": 34000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000053",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "type": "Stop",
+     "toolName": null,
+     "target": null,
+     "summary": "finished responding",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:34.000Z"
+    }
+   }
+  },
+  {
+   "at": 34000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:34.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm test",
+     "toolCalls": 5
+    }
+   }
+  },
+  {
+   "at": 34000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000054",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "PostToolUse",
+     "toolName": "Bash",
+     "target": "pnpm test",
+     "summary": "bash pnpm test",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:34.000Z"
+    }
+   }
+  },
+  {
+   "at": 38000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "userId": "00000000-0000-4000-8000-000000000005",
+     "userEmail": "ruwan@demo.racecontrol.test",
+     "userName": "Ruwan",
+     "agent": "claude_code",
+     "repoName": "buildflow-web",
+     "status": "idle",
+     "startedAt": "2026-10-28T09:00:01.000Z",
+     "lastEventAt": "2026-10-28T09:00:38.000Z",
+     "endedAt": null,
+     "lastAction": "finished responding",
+     "toolCalls": 5
+    }
+   }
+  },
+  {
+   "at": 38000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000055",
+     "sessionId": "00000000-0000-4000-8000-000000000004",
+     "type": "Stop",
+     "toolName": null,
+     "target": null,
+     "summary": "finished responding",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:38.000Z"
+    }
+   }
+  },
+  {
+   "at": 42000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "userId": "00000000-0000-4000-8000-000000000020",
+     "userEmail": "janith@demo.racecontrol.test",
+     "userName": "Janith",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "ended",
+     "startedAt": "2026-10-28T09:00:07.000Z",
+     "lastEventAt": "2026-10-28T09:00:42.000Z",
+     "endedAt": "2026-10-28T09:00:42.000Z",
+     "lastAction": "session ended (prompt_input_exit)",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 42000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000056",
+     "sessionId": "00000000-0000-4000-8000-000000000019",
+     "type": "SessionEnd",
+     "toolName": null,
+     "target": null,
+     "summary": "session ended (prompt_input_exit)",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:42.000Z"
+    }
+   }
+  }
+ ],
+ "approved": [
+  {
+   "at": 0,
+   "message": {
+    "type": "approval",
+    "approval": {
+     "id": "00000000-0000-4000-8000-000000000033",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "eventId": "00000000-0000-4000-8000-000000000032",
+     "status": "approved",
+     "ruleId": "00000000-0000-4000-8000-000000000034",
+     "ruleName": "Migrations need a lead",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "files": [],
+     "requestedAt": "2026-10-28T09:00:14.000Z",
+     "decidedAt": "2026-10-28T09:00:45.000Z",
+     "expiresAt": "2026-10-28T09:04:14.000Z",
+     "decidedBy": {
+      "userId": "00000000-0000-4000-8000-000000000057",
+      "name": "lead"
+     }
+    }
+   }
+  },
+  {
+   "at": 0,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000032",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PreToolUse",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "decision": "allow",
+     "createdAt": "2026-10-28T09:00:14.000Z"
+    }
+   }
+  },
+  {
+   "at": 900,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:45.900Z",
+     "endedAt": null,
+     "lastAction": "write db/migrations/0042_users.sql",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 900,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000058",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PostToolUse",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:45.900Z"
+    }
+   }
+  },
+  {
+   "at": 8000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:53.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm db:migrate",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 8000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000059",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PreToolUse",
+     "toolName": "Bash",
+     "target": "pnpm db:migrate",
+     "summary": "bash pnpm db:migrate",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:53.000Z"
+    }
+   }
+  },
+  {
+   "at": 11000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "active",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:56.000Z",
+     "endedAt": null,
+     "lastAction": "bash pnpm db:migrate",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 11000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000060",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PostToolUse",
+     "toolName": "Bash",
+     "target": "pnpm db:migrate",
+     "summary": "bash pnpm db:migrate",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:56.000Z"
+    }
+   }
+  },
+  {
+   "at": 26000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "idle",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:01:11.000Z",
+     "endedAt": null,
+     "lastAction": "finished responding",
+     "toolCalls": 3
+    }
+   }
+  },
+  {
+   "at": 26000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000061",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "Stop",
+     "toolName": null,
+     "target": null,
+     "summary": "finished responding",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:01:11.000Z"
+    }
+   }
+  }
+ ],
+ "denied": [
+  {
+   "at": 0,
+   "message": {
+    "type": "approval",
+    "approval": {
+     "id": "00000000-0000-4000-8000-000000000033",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "eventId": "00000000-0000-4000-8000-000000000032",
+     "status": "denied",
+     "ruleId": "00000000-0000-4000-8000-000000000034",
+     "ruleName": "Migrations need a lead",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "files": [],
+     "requestedAt": "2026-10-28T09:00:14.000Z",
+     "decidedAt": "2026-10-28T09:00:45.000Z",
+     "expiresAt": "2026-10-28T09:04:14.000Z",
+     "decidedBy": {
+      "userId": "00000000-0000-4000-8000-000000000057",
+      "name": "lead"
+     }
+    }
+   }
+  },
+  {
+   "at": 0,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000032",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "PreToolUse",
+     "toolName": "Write",
+     "target": "db/migrations/0042_users.sql",
+     "summary": "write db/migrations/0042_users.sql",
+     "decision": "deny",
+     "createdAt": "2026-10-28T09:00:14.000Z"
+    }
+   }
+  },
+  {
+   "at": 6000,
+   "message": {
+    "type": "session",
+    "session": {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "userId": "00000000-0000-4000-8000-000000000017",
+     "userEmail": "amaya@demo.racecontrol.test",
+     "userName": "Amaya",
+     "agent": "claude_code",
+     "repoName": "buildflow-api",
+     "status": "idle",
+     "startedAt": "2026-10-28T09:00:05.000Z",
+     "lastEventAt": "2026-10-28T09:00:51.000Z",
+     "endedAt": null,
+     "lastAction": "finished responding",
+     "toolCalls": 2
+    }
+   }
+  },
+  {
+   "at": 6000,
+   "message": {
+    "type": "event",
+    "event": {
+     "id": "00000000-0000-4000-8000-000000000058",
+     "sessionId": "00000000-0000-4000-8000-000000000016",
+     "type": "Stop",
+     "toolName": null,
+     "target": null,
+     "summary": "finished responding",
+     "decision": "none",
+     "createdAt": "2026-10-28T09:00:51.000Z"
+    }
+   }
+  }
+ ]
+}
