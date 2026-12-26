@@ -11,7 +11,8 @@ services:
     # needs devDependencies, so the install runs as development even though the service is production.
     buildCommand: NODE_ENV=development corepack pnpm install --frozen-lockfile && corepack pnpm --filter @race-control/web build
     # The free plan has no pre-deploy step, so migrations run on every start (already-applied ones are skipped).
-    startCommand: cd apps/server && node scripts/migrate.ts && node src/index.ts
+    # `exec` lets the server hear Render's stop signal, so it can answer held approvals before it goes.
+    startCommand: cd apps/server && node scripts/migrate.ts && exec node src/index.ts
     healthCheckPath: /health
     # A merge to main goes live only once its CI checks pass.
     autoDeployTrigger: checksPass

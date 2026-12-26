@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Approvals name the file:** when a shell command is held because of a file it writes, the notification and the approval show that file and the rule, instead of only a long command. The phone screen lists every such file above the command. "Always allow this" reads "Always allow this command" there, since that is what it allows.
 - Every approval notification now says which rule held the action.
 
+### Fixed
+- **A restart no longer lets a waiting action through.** When the server stops, for example for a deploy, every action waiting for a lead is now denied and the agent is told to try again. Before, the connection dropped and the agent carried on.
+
 ## [0.2.0] - 2026-12-26
 
 Approvals now reach your phone as notifications, and file rules also cover files changed from the shell.

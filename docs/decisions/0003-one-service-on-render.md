@@ -34,7 +34,7 @@ The spec planned the web app on Vercel and the server on Render or Fly.io. That 
 - Free, HTTPS, and deploys on every push to `main`.
 - The free instance has a tenth of a CPU and 512 MB. Hook overhead has to be measured on day 1 of the trial (target: under 50 ms when no rule matches). If it's too slow, the Starter plan ($7/month) removes the CPU limit and the need for a pinger; nothing else changes.
 - Neon pauses after 5 minutes idle and wakes in a few hundred milliseconds, so the first request after a quiet spell is slower.
-- A deploy or restart drops held approvals (they expire) and live connections (the dashboard reconnects). Deploy outside working hours during the trial.
+- A deploy or restart denies held approvals (they expire) and live connections (the dashboard reconnects). Deploy outside working hours during the trial.
 - If the pinger stops, or another free service shares the workspace's hours, the service sleeps again.
 - Running a second instance would split the in-memory live channels and held approvals between them. One instance is the design for the MVP.
 - A custom domain later only needs `WEB_URL` and `PUBLIC_URL` set to it, plus new OAuth callback URLs.

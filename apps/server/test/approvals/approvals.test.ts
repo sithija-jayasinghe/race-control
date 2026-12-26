@@ -294,6 +294,30 @@ describe('GET /teams/:teamId/approvals', () => {
   });
 });
 
+describe('when the server stops', () => {
+  it('denies waiting calls instead of dropping them, which would let the agent carry on', async () => {
+    const reply = writeMigration();
+    const { id, eventId } = await pending();
+
+    const closing = t.app.close();
+    const response = await reply;
+    await closing;
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: 'Race Control restarted before a team lead answered. Try again in a minute (team rule: Migrations need a lead)',
+      },
+    });
+    const [row] = await t.db.select().from(schema.approvals).where(eq(schema.approvals.id, id));
+    const [event] = await t.db.select().from(schema.events).where(eq(schema.events.id, eventId));
+    expect(row!.status).toBe('expired');
+    expect(event!.decision).toBe('deny');
+  });
+});
+
 describe('after a restart', () => {
   it('expires approvals that were left waiting, and their events', async () => {
     const reply = writeMigration();
@@ -312,6 +336,14 @@ describe('after a restart', () => {
 });
 
 describe('ApprovalHub', () => {
+  it('ends every wait when it closes, and any that starts later', async () => {
+    const hub = new ApprovalHub();
+    const waits = [hub.wait('a', 1000), hub.wait('b', 1000)];
+    hub.close();
+    expect(await Promise.all([...waits, hub.wait('c', 1000)])).toEqual(['closing', 'closing', 'closing']);
+    expect(hub.size).toBe(0);
+  });
+
   it('wakes on a decision, times out, or stops when the agent hangs up', async () => {
     const hub = new ApprovalHub();
     const woken = hub.wait('a', 1000);

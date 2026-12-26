@@ -17,7 +17,7 @@ if (webDist && !existsSync(resolve(webDist, 'index.html'))) {
 }
 
 const { db, close } = createDb(env.DATABASE_URL);
-// A restart drops every held hook request, so approvals still pending can never be answered. This is also
+// A crash drops every held hook request, so approvals still pending can never be answered. This is also
 // the first query, so a database that's down or not migrated stops the server here, with one clear line
 // instead of Drizzle's error, which quotes the query and its parameters.
 try {
@@ -47,6 +47,20 @@ const app = await buildApp({
   },
 });
 app.addHook('onClose', close);
+
+/** Render stops an instance 30 s after asking it to, so be gone before that even if something hangs. */
+const SHUTDOWN_MS = 15_000;
+// Hosts ask a server to stop with SIGTERM (Ctrl+C sends SIGINT). Closing answers held approvals and
+// finishes open requests first.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    setTimeout(() => process.exit(1), SHUTDOWN_MS).unref();
+    app.close().then(
+      () => process.exit(0),
+      () => process.exit(1),
+    );
+  });
+}
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
