@@ -1,4 +1,4 @@
-import { STARTER_RULES, type LiveMessage, type RulePreview, type RuleTestResult, type SessionTimeline } from '@race-control/shared';
+import { STARTER_RULES, type Approval, type LiveMessage, type RulePreview, type RuleTestResult, type SessionTimeline } from '@race-control/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
@@ -312,5 +312,55 @@ describe('files a shell command changed after all', () => {
     await t.db.insert(schema.rules).values({ teamId, name: 'ok', tool: 'Edit', pattern: 'db/migrations/1.sql', action: 'allow', mode: 'enforce' });
 
     expect((await ran('python3 fix.py', diff)).payloadRedacted).not.toHaveProperty('missed');
+  });
+});
+
+describe('commands inside other commands', () => {
+  const held = 'No approval within';
+
+  it('are held like the plain command', async () => {
+    await setRule('Publishing needs a lead', { mode: 'enforce' });
+
+    for (const command of ['sudo npm publish', 'npm run build & npm publish', 'NPM_TOKEN=x npm publish']) {
+      expect((await toolCall('Bash', { command })).body).toContain(held);
+    }
+    expect((await toolCall('Bash', { command: 'echo "npm publish"' })).body).toBe('');
+  });
+
+  it.each(['sudo npm publish', 'npm run build & npm publish'])('pass once a lead always allows exactly them: %s', async (command) => {
+    await setRule('Publishing needs a lead', { mode: 'enforce' });
+    const reply = toolCall('Bash', { command });
+    let approval: Approval | undefined;
+    await expect
+      .poll(async () => (approval = (await lead.request('GET', `/teams/${teamId}/approvals`)).json<Approval[]>().find((a) => a.status === 'pending')))
+      .toBeDefined();
+    await lead.request('POST', `/teams/${teamId}/approvals/${approval!.id}/decision`, { decision: 'approve', alwaysAllow: true });
+    expect((await reply).body).toContain('"allow"');
+
+    expect((await toolCall('Bash', { command })).body).toBe('');
+    expect((await toolCall('Bash', { command: 'npm publish' })).body).toContain(held);
+  });
+
+  it('never leave a secret in what is stored, sent or answered', async () => {
+    await setRule('Publishing needs a lead', { mode: 'enforce' });
+    const live: LiveMessage[] = [];
+    t.bus.subscribe(teamId, (m) => live.push(m));
+    const secret = ['sk-ant-api03', 'AbCdEfGhIjKlMnOpQrSt'];
+    // The reader joins the halves; redaction only ever sees them apart.
+    const reply = await toolCall('Bash', { command: `a=${secret[0]}; b=${secret[1]}; sudo npm publish --otp "$a-$b"` });
+
+    expect(reply.body).toContain(held);
+    const stored = [await t.db.select().from(schema.events), await t.db.select().from(schema.approvals)];
+    expect(JSON.stringify([stored, live, reply.body])).not.toContain(secret.join('-'));
+  });
+
+  it('count in the test lane and the new-rule preview', async () => {
+    await setRule('Publishing needs a lead', { mode: 'enforce' });
+    await toolCall('Bash', { command: 'sudo npm version major' });
+
+    const lane = (await lead.request('POST', `/teams/${teamId}/rules/test`, { input: 'sudo npm publish' })).json<RuleTestResult>();
+    const preview = (await lead.request('POST', `/teams/${teamId}/rules/preview`, { tool: 'Bash', pattern: 'npm version*' })).json<RulePreview>();
+    expect(lane.decision).toBe('ask');
+    expect(preview).toEqual({ count: 1, examples: ['sudo npm version major'] });
   });
 });
