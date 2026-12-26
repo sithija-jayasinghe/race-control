@@ -28,7 +28,12 @@ const FILE_EDITS = 'Edit|MultiEdit|Write|NotebookEdit';
 /** Seeded for every new team, in shadow mode, so a lead sees what they'd catch before turning them on. */
 export const STARTER_RULES: StarterRule[] = [
   { name: 'Never touch .env files', tool: FILE_EDITS, pattern: '**/.env*', action: 'block' },
-  { name: 'No rm -rf /', tool: 'Bash', pattern: 'rm -rf /', action: 'block' },
+  // Any options, in any order: `rm -fr /`, `rm -r -f /`.
+  { name: 'No rm -rf /', tool: 'Bash', pattern: 'rm -* /', action: 'block' },
+  // `rm -rf /*`. A `*` here would match every full path, so `?` stands for the star.
+  { name: 'No deleting everything in /', tool: 'Bash', pattern: 'rm -* /?', action: 'block' },
+  // `rm -rf / --no-preserve-root`, or a stray space: `rm -rf / tmp/x`.
+  { name: 'No deleting / with more after it', tool: 'Bash', pattern: 'rm -* / *', action: 'block' },
   { name: 'No force push to main', tool: 'Bash', pattern: 'git push*-f*main*', action: 'block' },
   // The same push with the flag at the end. Wildcards can't match both orders without catching `main-fix`.
   { name: 'No force push to main (--force last)', tool: 'Bash', pattern: 'git push*main* --force*', action: 'block' },
