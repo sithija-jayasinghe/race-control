@@ -226,7 +226,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const rule = evaluation.enforced;
   // An allow rule answers nothing: Claude Code's own permission settings still apply.
   const decision: EventDecision = rule?.action === 'block' ? 'deny' : rule?.action === 'approve' ? 'pending' : 'none';
-  if (rule) stored.payload.rule = { id: rule.id, name: rule.name, action: rule.action };
+  if (rule) stored.payload.rule = { id: rule.id, name: rule.name, action: rule.action, ...(evaluation.files ? { files: evaluation.files } : {}) };
   // Shadow mode: record what a rule would have caught, and change nothing.
   if (evaluation.shadow.length > 0) {
     stored.payload.shadow = evaluation.shadow.map((r) => ({ id: r.id, name: r.name, action: r.action }));

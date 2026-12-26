@@ -71,6 +71,7 @@ describe('a held tool call', () => {
       userEmail: 'amaya@example.test',
       toolName: 'Write',
       target: 'db/migrations/0042_users.sql',
+      files: [],
       repoName: 'api',
       decidedBy: null,
     });
@@ -171,6 +172,20 @@ function runCommand(command: string) {
     payload: { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/Users/amaya/code/api', tool_name: 'Bash', tool_input: { command } },
   });
 }
+
+it('names the files a held command writes, with secrets removed', async () => {
+  const secret = `sk-ant-api03-${'a'.repeat(40)}`;
+  const held = runCommand(`python3 - <<'EOF'\nopen('README.md', 'w')\nopen('db/migrations/${secret}.sql', 'w')\nopen('db/migrations/1.sql', 'w')\nEOF`);
+
+  const waiting = await pending();
+  expect(waiting.files).toEqual(['db/migrations/[REDACTED].sql', 'db/migrations/1.sql']);
+  expect(waiting.target).toContain('python3 -');
+
+  // Still there once it's answered.
+  expect((await decide(waiting.id, 'deny')).json<ApprovalDecisionResult>().approval.files).toEqual(waiting.files);
+  await held;
+  expect((await approvals())[0]!.files).toEqual(waiting.files);
+});
 
 const teamRules = () => t.db.select().from(schema.rules).where(eq(schema.rules.teamId, teamId));
 

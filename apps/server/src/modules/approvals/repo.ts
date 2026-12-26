@@ -35,6 +35,7 @@ function selectApprovals(db: DbOrTx, teamId: string, filter?: SQL) {
       toolName: events.toolName,
       target: events.target,
       summary: events.summary,
+      files: sql<string[] | null>`${events.payloadRedacted} -> 'rule' -> 'files'`,
       requestedAt: approvals.requestedAt,
       decidedAt: approvals.decidedAt,
       deciderId: decider.id,
@@ -57,6 +58,7 @@ export function serializeApproval(row: ApprovalRow, waitMs: number): Approval {
   const { deciderId, deciderName, deciderEmail, ...rest } = row;
   return {
     ...rest,
+    files: row.files ?? [],
     requestedAt: row.requestedAt.toISOString(),
     expiresAt: new Date(row.requestedAt.getTime() + waitMs).toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
