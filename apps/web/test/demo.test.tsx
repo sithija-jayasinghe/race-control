@@ -5,13 +5,12 @@ import { FakeWebSocket } from './setup.ts';
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** Opens the demo signed out, and moves its clock to when the migration is waiting. */
 async function openDemo() {
-  const fetchSpy = vi.fn(() => Promise.reject(new Error('the demo must not ask the server for anything')));
-  vi.stubGlobal('fetch', fetchSpy);
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('the demo must not ask the server for anything'));
   // Load the page first, on the real clock.
   await import('@/pages/demo');
   vi.useFakeTimers({ shouldAdvanceTime: true });
