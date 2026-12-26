@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { pythonWrites } from './python-writes.ts';
+import { toPosixPath } from './windows-paths.ts';
 
 // Which files a shell command writes to, so file rules also cover edits made through Bash (SPEC section 5).
 //
@@ -373,7 +374,8 @@ function gitTargets(args: string[]): { folder?: string; files: string[] } {
   return { folder, files: [] };
 }
 
-function addFile(ctx: Context, state: State, path: string) {
+function addFile(ctx: Context, state: State, written: string) {
+  const path = toPosixPath(written);
   if (!path || path.startsWith('/dev/') || path.length > MAX_PATH || ctx.files.size >= MAX_FILES) return;
   const absolute = path.startsWith('/') || path === '~' || path.startsWith('~/');
   if (!absolute && state.cwd === null) return;
@@ -381,7 +383,8 @@ function addFile(ctx: Context, state: State, path: string) {
   if (full !== '.' && full.length <= MAX_PATH) ctx.files.add(full);
 }
 
-function changeFolder(ctx: Context, state: State, to: string | undefined | null) {
+function changeFolder(ctx: Context, state: State, folder: string | undefined | null) {
+  const to = folder && toPosixPath(folder);
   const from = state.cwd;
   if (to === null) state.cwd = null;
   else if (to === undefined) state.cwd = ctx.home;
@@ -670,7 +673,7 @@ function runScript(ctx: Context, state: State, script: string, depth: number) {
  */
 export function shellWrites(command: string, options: { cwd?: string; root?: string | null } = {}): string[] {
   const { cwd } = options;
-  const home = /^(?:\/Users|\/home)\/[^/]+/.exec(cwd ?? '')?.[0] ?? '~';
+  const home = /^(?:(?:\/[a-z])?\/Users|\/home)\/[^/]+/i.exec(cwd ?? '')?.[0] ?? '~';
   const root = options.root?.replace(/^~(?=\/|$)/, () => home) ?? cwd;
   const ctx: Context = { files: new Set(), home, root, work: 0 };
   try {

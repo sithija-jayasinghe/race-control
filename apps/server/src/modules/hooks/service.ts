@@ -11,6 +11,7 @@ import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } 
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
 import { shellWrites } from '../../lib/shell-writes.ts';
 import { storable } from '../../lib/storable.ts';
+import { agentPath, isWindowsPath, toPosixPath } from '../../lib/windows-paths.ts';
 import { editedFiles, findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
@@ -127,6 +128,7 @@ async function checkChanges(
   teamId: string,
   payload: HookPayload<'PostToolUse'>,
   base: string | undefined,
+  onWindows: boolean,
 ): Promise<{ missed: MissedRule[]; shadow: Evaluation['shadow'] }> {
   const none = { missed: [], shadow: [] };
   if (payload.tool_name !== 'Bash') return none;
@@ -141,17 +143,36 @@ async function checkChanges(
     : undefined;
   // A lead let the whole command through.
   if (before?.decision === 'allow') return none;
-  const found = rulesOnChanges(rules, recordWrites(diff.changedFiles, base), before?.writes ?? []);
+  const changed = diff.changedFiles.map((path) => agentPath(path, onWindows));
+  const found = rulesOnChanges(rules, recordWrites(changed, base), before?.writes ?? []);
   return {
     missed: found.filter(({ rule }) => rule.mode === 'enforce').map(({ rule, file }) => ({ rule: rule.name, file })),
     shadow: found.filter(({ rule }) => rule.mode === 'shadow').map(({ rule }) => rule),
   };
 }
 
-/** The payload as the rest of this file can use it. Tool output can be large and is never stored, so it's left as is. */
+/** The tool inputs that hold a path. */
+const PATH_INPUTS = ['file_path', 'notebook_path', 'path'];
+
+/**
+ * The payload as the rest of this file can use it: text Postgres can store, and `/` paths whatever the
+ * agent runs on. Tool output can be large and is never stored, so it's left as is.
+ */
 function cleanPayload<E extends IngestedHookEvent>(payload: HookPayload<E>): HookPayload<E> {
-  const { tool_response, ...rest } = payload as HookPayload<'PostToolUse'>;
-  return { ...storable(rest), tool_response } as HookPayload<E>;
+  const { tool_response, ...received } = payload as HookPayload<'PostToolUse'> & HookPayload<'CwdChanged'>;
+  const rest = storable(received);
+  const onWindows = isWindowsPath(rest.cwd ?? '');
+  if (rest.cwd) rest.cwd = toPosixPath(rest.cwd);
+  if (rest.new_cwd) rest.new_cwd = toPosixPath(rest.new_cwd);
+  if (rest.tool_input) {
+    rest.tool_input = Object.fromEntries(
+      Object.entries(rest.tool_input).map(([key, value]) => [
+        key,
+        PATH_INPUTS.includes(key) && typeof value === 'string' ? agentPath(value, onWindows) : value,
+      ]),
+    );
+  }
+  return { ...rest, tool_response } as unknown as HookPayload<E>;
 }
 
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
@@ -165,7 +186,8 @@ export type IngestOptions = {
 
 /** Where the session is now, from the session hook. Without git headers, the folder name stands in. */
 function sessionHookRepo(cwd: string | undefined, headers: IngestOptions['repoHeaders']): RepoContext | null {
-  return repoFromHeaders(headers?.root, headers?.remote, cwd) ?? repoFromCwd(cwd);
+  const root = headers?.root && toPosixPath(headers.root.trim());
+  return repoFromHeaders(root, headers?.remote, cwd) ?? repoFromCwd(cwd);
 }
 
 /** The agent changed folder: only the session's repo changes. Nothing is shown as a step. */
@@ -226,7 +248,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, writes) : { shadow: [] };
   let missed: MissedRule[] = [];
   if (event === 'PostToolUse') {
-    const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd);
+    const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd, isWindowsPath(received.cwd ?? ''));
     evaluation.shadow = changes.shadow;
     missed = changes.missed;
     if (missed.length > 0) stored.payload.missed = missed;
