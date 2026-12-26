@@ -12,11 +12,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - **A restart no longer lets a waiting action through.** When the server stops, for example for a deploy, every action waiting for a lead is now denied and the agent is told to try again. Before, the connection dropped and the agent carried on.
 - Rules no longer miss a long command or description that has an emoji exactly where Race Control shortens it. The hook failed there, so the action went ahead unchecked.
-- **File rules work on Windows.** Paths like `C:\code\api\.env` never matched, so rules on files did nothing there. Windows and Mac agents now also share yellow flags and Team Radio. Tested with the paths Claude Code sends, not yet on a Windows computer.
+- **File rules work on Windows.** Paths like `C:\code\api\.env` never matched, so rules on files did nothing there. Windows and Mac agents now also share yellow flags and Team Radio. Tested with Windows-style paths, not yet on a Windows computer.
 - Yellow flags and Team Radio no longer count edits that never happened: ones a rule blocked, a lead denied or nobody answered. A held edit counts once it's approved.
 - Someone removed from a team stops getting its live updates right away. Before, a page they already had open kept showing them.
 - The Pit wall catches up after the connection drops, and loads earlier activity when you come to it from another page. Before, the map could miss both until you reloaded.
 - **Force pushes with the flag at the end** (`git push origin main --force` or `-f`) are now covered by two more starter rules. New teams get them. Existing teams keep the rules they have: to add these, make two Block rules for `Bash` on the Rules page, with the patterns `git push*main* --force*` and `git push*main* -f*`.
+
+### Security
+- Updated `ws`, `semver` and `minimatch`, which had published security advisories. The one in `ws`, which runs the live channel, could let someone use up the server's memory.
 
 ## [0.2.0] - 2026-12-26
 
