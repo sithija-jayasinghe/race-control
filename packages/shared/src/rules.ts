@@ -30,6 +30,9 @@ export const STARTER_RULES: StarterRule[] = [
   { name: 'Never touch .env files', tool: FILE_EDITS, pattern: '**/.env*', action: 'block' },
   { name: 'No rm -rf /', tool: 'Bash', pattern: 'rm -rf /', action: 'block' },
   { name: 'No force push to main', tool: 'Bash', pattern: 'git push*-f*main*', action: 'block' },
+  // The same push with the flag at the end. Wildcards can't match both orders without catching `main-fix`.
+  { name: 'No force push to main (--force last)', tool: 'Bash', pattern: 'git push*main* --force*', action: 'block' },
+  { name: 'No force push to main (-f last)', tool: 'Bash', pattern: 'git push*main* -f*', action: 'block' },
   { name: 'Migrations need a lead', tool: FILE_EDITS, pattern: '**/migrations/**', action: 'approve' },
   { name: 'Publishing needs a lead', tool: 'Bash', pattern: 'npm publish*', action: 'approve' },
 ];

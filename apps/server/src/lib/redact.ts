@@ -62,7 +62,8 @@ export function redactSecrets(text: string): string {
 }
 
 function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
+  // Drops half an emoji left at the cut.
+  return text.length > max ? `${text.slice(0, max).replace(/\p{Cs}$/u, '')}…` : text;
 }
 
 /** Redacts, then truncates, a free-text field. Non-strings are dropped. */
@@ -70,9 +71,12 @@ function cleanText(value: unknown, max = MAX_TEXT): string | undefined {
   return typeof value === 'string' ? truncate(redactSecrets(value), max) : undefined;
 }
 
-/** `/Users/nimal/...` and `/home/nimal/...` become `~/...`, so usernames aren't stored. */
+/** `/Users/nimal/...`, `/home/nimal/...` and Windows' `/c/Users/nimal/...` become `~/...`, so usernames aren't stored. */
 export function hideHome(path: string): string {
-  return path.replace(/^(?:\/Users|\/home)\/[^/]+(?=\/|$)/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i, '~');
+  return path
+    .replace(/^(?:\/Users|\/home)\/[^/]+(?=\/|$)/, '~')
+    .replace(/^\/[a-z]\/Users\/[^/]+(?=\/|$)/i, '~')
+    .replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i, '~');
 }
 
 /**

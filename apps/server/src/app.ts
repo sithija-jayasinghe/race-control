@@ -75,7 +75,8 @@ export async function buildApp({
   webDist,
   ...rest
 }: BuildAppOptions): Promise<FastifyInstance> {
-  const deps: AppDeps = { ...rest, now, bus, rules: new RuleCache(now), approvals: new ApprovalHub(), approvalWaitMs, oauth };
+  const approvals = new ApprovalHub();
+  const deps: AppDeps = { ...rest, now, bus, rules: new RuleCache(now), approvals, approvalWaitMs, oauth };
   const app = Fastify({
     // Fastify ignores a bare hop count, because it can't tell whether the request really came through a
     // proxy. On Render it always does (the app isn't reachable any other way), so trust the nearest
@@ -91,6 +92,11 @@ export async function buildApp({
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
+  // Before the server waits for open requests to finish, so held ones can.
+  app.addHook('preClose', (done) => {
+    approvals.close();
+    done();
+  });
 
   // Awaited so their hooks are in place before ours and before any route is added.
   await app.register(cookie);

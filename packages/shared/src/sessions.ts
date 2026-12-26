@@ -89,6 +89,9 @@ export const teamRadioSchema = z.object({
 });
 export type TeamRadio = z.infer<typeof teamRadioSchema>;
 
+/** The WebSocket close code that tells a dashboard its user is no longer in the team, so it shouldn't reconnect. */
+export const LIVE_REMOVED_CODE = 4403;
+
 /** Messages on a team's live channel (`/teams/:teamId/live`). */
 export const liveMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), teamId: z.uuid() }),

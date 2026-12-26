@@ -24,7 +24,7 @@ async function publishApproval(deps: Deps, teamId: string, approvalId: string): 
 }
 
 /**
- * Holds a tool call until a lead decides, the wait runs out, or the agent hangs up. Returns what to tell
+ * Holds a tool call until a lead decides, the wait runs out, the agent hangs up or the server stops. Returns what to tell
  * Claude Code. Reasons never include a person's name: they reach the agent, and names are typed by people.
  */
 export async function holdForApproval(
@@ -47,6 +47,9 @@ export async function holdForApproval(
   await updateEventOutcome(deps.db, teamId, row?.eventId ?? '', decision, { status, by: row?.deciderName ?? row?.deciderEmail?.split('@')[0] ?? null });
   if (status === 'approved') return { decision, reason: `Approved by a team lead in Race Control (team rule: ${call.ruleName})` };
   if (status === 'denied') return { decision, reason: `Denied by a team lead in Race Control (team rule: ${call.ruleName})` };
+  if (reason === 'closing') {
+    return { decision, reason: `Race Control restarted before a team lead answered. Try again in a minute (team rule: ${call.ruleName})` };
+  }
   return { decision, reason: `No approval within ${waitText(deps.approvalWaitMs)} (team rule: ${call.ruleName})` };
 }
 

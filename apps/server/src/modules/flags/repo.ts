@@ -1,5 +1,5 @@
 import { EDIT_TOOLS, type YellowFlag } from '@race-control/shared';
-import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions, users } from '../../db/schema.ts';
 import { repoNameFromKey } from '../../lib/repo.ts';
@@ -86,7 +86,7 @@ const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]|(?:^|\/)(?:no
 
 /**
  * A team's edits inside the flag window, optionally to certain files. Built only from stored metadata:
- * who, which file, when.
+ * who, which file, when. Calls a rule or a lead stopped, or that still wait for one, never touched the file.
  */
 export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?: RepoFiles): Promise<Edit[]> {
   if (files?.targets.length === 0) return [];
@@ -106,6 +106,7 @@ export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?:
     eq(sessions.teamId, teamId),
     eq(events.type, 'PreToolUse'),
     gte(events.createdAt, since),
+    notInArray(events.decision, ['deny', 'pending']),
     files ? eq(events.repoKey, files.repoKey) : undefined,
   );
   const [edits, commands] = await Promise.all([

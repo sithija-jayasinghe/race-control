@@ -164,7 +164,7 @@ Evaluation in the `PreToolUse` handler:
 
 **Patterns** are wildcards, never regular expressions, so no rule can make the hook endpoint hang (they are matched in time proportional to pattern × text):
 
-- File paths: `*` matches within one folder, `**` across folders (`**/` also matches no folder), `?` one character. `**/.env*` matches `.env` and `apps/api/.env.local`. Paths are normalised first, so `src/../.env` is `.env`.
+- File paths: `*` matches within one folder, `**` across folders (`**/` also matches no folder), `?` one character. `**/.env*` matches `.env` and `apps/api/.env.local`. Paths are normalised first, so `src/../.env` is `.env`. Windows paths become `/` paths first (`C:\code\api` is `/c/code/api`, as Git Bash writes it).
 - Bash: the command is split at `&&`, `||`, `;`, `|` and new lines, and each part must match as a whole. `*` matches anything. `npm publish*` matches `pnpm build && npm publish --access public`, but not `echo "npm publish"`.
 - Everything else is literal. Tool names are case-sensitive.
 
@@ -193,7 +193,8 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 - Approve answers `allow` ("Approved by a team lead in Race Control (team rule: …)"); deny answers `deny` ("Denied by a team lead …"). The developer's own deny and ask permission rules still apply after an `allow`. Reasons reach the agent, so they never include a person's name.
 - The event is updated to `allow` or `deny`, and the timeline step says who decided ("Approved by Sam, rule: …").
 - If the agent hangs up (the developer pressed Esc, or the hook timed out), the approval expires at once.
-- Held requests live in the server's memory, so approvals still pending when the server starts are expired (and their events denied). Running more than one server instance would need a shared channel (for example Postgres `LISTEN/NOTIFY`) for both held requests and the live channel.
+- A server that is asked to stop (a deploy or restart) answers every held request `deny` first and expires its approval, because a dropped connection would let the agent carry on.
+- Held requests live in the server's memory, so after a crash, approvals still pending when the server starts are expired (and their events denied). Running more than one server instance would need a shared channel (for example Postgres `LISTEN/NOTIFY`) for both held requests and the live channel.
 - The Approvals page shows waiting approvals and the last 24 hours of answers.
 
 **If Race Control is down:** by default, a hook that can't reach the server is a non-blocking error and the agent carries on (fail-open for availability). A team can choose fail-closed instead: the snippet generator adds `"onFailure": "block"` to the `PreToolUse` hook (Block on the Connect panel; Carry on is the default). The choice lives in the settings file the team commits, not on the server. Other events never block, so only tool calls stop. With Block, Claude Code blocks the tool call on a connection failure, a timeout or any answer that isn't 2xx. That includes a missing or revoked token (401), a payload the server can't read (400), the rate limit (429) and server errors, so a developer whose token isn't set can't run any tool until it is. Checked with Claude Code 2.1.310 (`claude -p` running `echo`): with Carry on and the server down, the command ran, and only a "SessionEnd hook … failed: connect ECONNREFUSED" line was printed. With Block, the call was blocked both with the server down and with no token. Claude was told `PreToolUse:Bash hook error: [<url>]: failed; blocking because onFailure is "block"` plus the cause (`connect ECONNREFUSED …` or `HTTP 401 from …`), and passed that on to the developer. Document this honestly. Race Control is a team safety net, not a security boundary.
@@ -201,7 +202,7 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 Starter rules seeded for every new team, in shadow mode (file edits means `Edit|MultiEdit|Write|NotebookEdit`):
 - Block file edits on `**/.env*`
 - Block `Bash` matching `rm -rf /`
-- Block `Bash` matching `git push*-f*main*` (force push to main)
+- Block `Bash` matching `git push*-f*main*`, `git push*main* --force*` and `git push*main* -f*` (force push to main, with the flag before or after the branch)
 - Approve file edits on `**/migrations/**`
 - Approve `Bash` matching `npm publish*`
 
@@ -219,7 +220,7 @@ The simulator's Demo team enforces the `.env` and migration rules, so its race s
 - **Team isolation:** every query is scoped by `teamId` from the authenticated token or session. Add tests that prove one team can't read another's data. In the API, a `:teamId` in the URL is only used after the user's membership is confirmed; teams you aren't in answer `404`, exactly like teams that don't exist.
 - **Invites** are reusable links that expire after 7 days and can be revoked by a lead. Like magic links, the token sits in the URL fragment and only its hash is stored. A team always keeps at least one lead.
 - **Rate limit** the ingest endpoints per token.
-- **Live channel** (`GET /teams/:teamId/live`, WebSocket): only signed-in members of the team, and only from the dashboard's own origin (`WEB_URL`), because browsers send cookies on WebSocket handshakes from any site. Each team is its own channel inside the server, and only redacted metadata is sent.
+- **Live channel** (`GET /teams/:teamId/live`, WebSocket): only signed-in members of the team, and only from the dashboard's own origin (`WEB_URL`), because browsers send cookies on WebSocket handshakes from any site. Each team is its own channel inside the server, and only redacted metadata is sent. Removing a member closes their connection.
 - **Notification addresses** come from the browser, and the server sends requests to them, so only the known push services (Google, Apple, Mozilla, Microsoft) are accepted. A device belongs to a login: signing out removes it.
 - **Agent-to-agent text is untrusted.** Anything Race Control puts into an agent's context (Team Radio) could be used for prompt injection. Heads-ups are built by the server from stored metadata (who, which file, when, which agent), never from free text another agent wrote. Free-text notes (Phase 2) are length-limited, redacted, clearly labelled as information rather than instructions, and a lead can turn them off.
 

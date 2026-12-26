@@ -103,6 +103,7 @@ export function teamRoutes(app: FastifyInstance, deps: AppDeps) {
       if (result !== 'ok') {
         return reply.code(changeFailure[result].status).send({ error: changeFailure[result].error });
       }
+      deps.bus.memberRemoved(auth.teamId, request.params.userId);
       return reply.code(204).send(null);
     },
   );

@@ -60,7 +60,7 @@ Each status always has a word as well as a colour, so it never relies on colour 
 - **Test lane** at the top: type a file path or a command (anything with a space) and the server says what would happen: "● Stopped by …", "● Pit lane: … needs a lead", "● Goes through: allowed by …" or "Goes through", plus the shadow rules it would trip. Matching rows light up with a red, blue or green edge.
 - **Rows:** a tower-style tag, **STOP** (block, red), **PIT** (needs a lead, blue) or **GO** (allow, green), then the name and the tools and pattern in mono. Shadow rules are ghosts: dashed tag, dimmed name. A rule that's off is struck through. Seven small bars show how often it matched each day for the last week (hidden on phones), then a **Shadow / Live** switch and an on/off switch. On phones the controls take a second line.
 - **Drawer** (leads): kerb stripe, the name typed as a heading, **Stop / Pit**, tool chips (Edit, Write, Bash, Any), the pattern, and a live "would have caught n in the last 7 days" with real, redacted examples. New rules are saved with **Add in shadow**; clicking a rule's name edits it in the same drawer.
-- Rules are turned off, never deleted. Developers see everything without the controls. A team with no rules offers its lead the five starter rules.
+- Rules are turned off, never deleted. Developers see everything without the controls. A team with no rules offers its lead the starter rules.
 - The spec and code say `enforce`; the page says **Live**.
 
 ## Approvals

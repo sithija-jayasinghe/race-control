@@ -112,6 +112,23 @@ describe('ruleMatches', () => {
     expect(ruleMatches(rule({ tool: 'Bash' }), { toolName: 'Bash', target: null, command: null })).toBe(false);
   });
 
+  it.each([
+    ['git push --force origin main', true],
+    ['git push -f origin main', true],
+    ['git push origin main --force', true],
+    ['git push origin main --force-with-lease', true],
+    ['git push origin main -f', true],
+    ['git push -u origin main -f', true],
+    ['git push origin main', false],
+    ['git push origin main --follow-tags', false],
+    ['git push origin main --no-verify', false],
+    ['git push origin main-fix', false],
+    ['git push origin feature --force', false],
+  ])('force pushes to main: %s is caught: %s', (command, caught) => {
+    const rules = STARTER_RULES.filter((r) => r.name.startsWith('No force push')).map((r) => rule({ ...r }));
+    expect(rules.some((r) => ruleMatches(r, bash(command)))).toBe(caught);
+  });
+
   it('catches what each starter rule is for, and not its near misses', () => {
     expect(ruleMatches(starter('Never touch .env files'), edit('apps/api/.env.production', 'MultiEdit'))).toBe(true);
     expect(ruleMatches(starter('Never touch .env files'), edit('.env', 'Read'))).toBe(false);
