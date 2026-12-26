@@ -130,6 +130,8 @@ export type Evaluation<R extends MatchableRule = MatchableRule> = {
   shadow: R[];
   /** The enforced rule that decides, if any. */
   enforced?: R;
+  /** When a shell command needs a lead because of files it writes: those files. */
+  files?: string[];
 };
 
 const oldestFirst = (a: MatchableRule, b: MatchableRule) => a.createdAt.getTime() - b.createdAt.getTime();
@@ -142,6 +144,8 @@ const oldestFirst = (a: MatchableRule, b: MatchableRule) => a.createdAt.getTime(
  *
  * Allowing a command by wildcard doesn't allow the files it writes (`npm test*` and `npm test > .env`), but
  * a rule for exactly this command does: that's what a lead's "Always allow this" adds.
+ *
+ * A call held for files lists every file that needs a lead, the deciding rule's first: approving lets them all through.
  */
 export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCall): Evaluation<R> {
   const matched = rules.filter((rule) => ruleMatches(rule, call)).sort(oldestFirst);
@@ -156,8 +160,15 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   const wholeCallAllowed =
     call.toolName === 'Bash' && allows.some((rule) => toolMatches(rule.tool, 'Bash') && !/[*?]/.test(rule.pattern) && rule.pattern === command);
   const uncovered = wholeCallAllowed ? [] : subjects(call).filter((subject) => !allows.some((rule) => covers(rule, subject)));
-  const approve = enforced.find((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
-  return { shadow, enforced: approve ?? allows[0] };
+  const approves = enforced.filter((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
+  const approve = approves[0];
+  if (!approve) return { shadow, enforced: allows[0] };
+
+  const written = uncovered.filter((subject) => subject.tools === EDIT_TOOLS);
+  // Held for a command in the chain, not a file: the command says what it's about.
+  if (!written.some((subject) => covers(approve, subject))) return { shadow, enforced: approve };
+  const files = approves.flatMap((rule) => written.filter((subject) => covers(rule, subject)).map((subject) => subject.text));
+  return { shadow, enforced: approve, files: [...new Set(files)] };
 }
 
 /**
