@@ -9,7 +9,7 @@ import {
 import type { AppDeps } from '../../app.ts';
 import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
-import { shellWrites } from '../../lib/shell-writes.ts';
+import { readShell, type ShellCommand } from '../../lib/shell-writes.ts';
 import { storable } from '../../lib/storable.ts';
 import { agentPath, isWindowsPath, toPosixPath } from '../../lib/windows-paths.ts';
 import { editedFiles, findYellowFlags } from '../flags/repo.ts';
@@ -105,17 +105,17 @@ function bashCommand(payload: HookPayload<'PreToolUse'>): string | null {
   return payload.tool_name === 'Bash' && typeof payload.tool_input.command === 'string' ? payload.tool_input.command : null;
 }
 
-/** Checks a tool call against the team's rules. Matches on the raw command, which is never stored. */
+/** Checks a tool call against the team's rules. Matches on the raw command and the ones read from it, which are never stored. */
 async function checkRules(
   deps: Pick<AppDeps, 'db' | 'rules'>,
   teamId: string,
   payload: HookPayload<'PreToolUse'>,
   target: string | null,
-  writes: string[],
+  shell: { commands: ShellCommand[]; writes: string[] },
 ) {
   const rules = await deps.rules.get(deps.db, teamId);
   if (rules.length === 0) return { shadow: [] };
-  return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), writes });
+  return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), ...shell });
 }
 
 /**
@@ -240,12 +240,11 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
 
   const toolCall = event === 'PreToolUse' ? (payload as HookPayload<'PreToolUse'>) : null;
   const command = toolCall && bashCommand(toolCall);
-  const writes = command
-    ? recordWrites(shellWrites(command, { cwd: payload.cwd, root: inRepo?.root }), inRepo?.root ?? payload.cwd)
-    : [];
+  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], commands: [] };
+  const writes = recordWrites(shell.writes, inRepo?.root ?? payload.cwd);
   if (writes.length > 0) stored.payload.writes = writes;
 
-  const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, writes) : { shadow: [] };
+  const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, { commands: shell.commands, writes }) : { shadow: [] };
   let missed: MissedRule[] = [];
   if (event === 'PostToolUse') {
     const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd, isWindowsPath(received.cwd ?? ''));

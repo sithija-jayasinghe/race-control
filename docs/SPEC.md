@@ -165,8 +165,10 @@ Evaluation in the `PreToolUse` handler:
 **Patterns** are wildcards, never regular expressions, so no rule can make the hook endpoint hang (they are matched in time proportional to pattern × text):
 
 - File paths: `*` matches within one folder, `**` across folders (`**/` also matches no folder), `?` one character. `**/.env*` matches `.env` and `apps/api/.env.local`. Paths are normalised first, so `src/../.env` is `.env`. Windows paths become `/` paths first (`C:\code\api` is `/c/code/api`, as Git Bash writes it).
-- Bash: the command is split at `&&`, `||`, `;`, `|` and new lines, and each part must match as a whole. `*` matches anything. `npm publish*` matches `pnpm build && npm publish --access public`, but not `echo "npm publish"`.
+- Bash: the command is split at `&&`, `||`, `;`, `|` and new lines, and each part must match as a whole. `*` matches anything. Rules are also checked against the commands the shell reader finds (see **Commands inside commands** below). `npm publish*` matches `pnpm build && npm publish --access public`, but not `echo "npm publish"`.
 - Everything else is literal. Tool names are case-sensitive.
+
+**Commands inside commands:** the reader that finds the files a command writes also finds the commands it runs, so `npm publish*` covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)`, `/usr/local/bin/npm publish` and `npm  "publish"`, and `git push*` covers `git -C api push`. The command as typed is always checked too. An allow rule for the outer command (`sudo npm publish*`) lets the inner one through, never the other way round, and never a different command in the chain. What the reader works out can hold secrets, so it's matched in memory and never stored, logged or shown. Not covered: commands sent elsewhere (`ssh host '…'`, `docker exec`), arguments `xargs` reads from its input, script files, and the same thing written with other options (`rm -fr /`).
 
 **Shell commands:** a file rule on any edit tool (or `*`) also covers files written from Bash, so an agent can't get past it with `echo x > .env`.
 

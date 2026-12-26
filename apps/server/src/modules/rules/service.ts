@@ -1,6 +1,6 @@
 import { EDIT_TOOLS, type RulePreview, type RuleTestResult, type RuleWithStats } from '@race-control/shared';
 import type { DbOrTx } from '../../db/client.ts';
-import { shellWrites } from '../../lib/shell-writes.ts';
+import { readShell } from '../../lib/shell-writes.ts';
 import { evaluateRules, ruleMatches, type MatchableRule } from './match.ts';
 import { listEnabledRules, listRecentToolCalls, listRuleMatches, listRules } from './repo.ts';
 
@@ -36,7 +36,7 @@ const strictness = { none: 0, allow: 1, ask: 2, deny: 3 } as const;
 export async function testRules(db: DbOrTx, teamId: string, input: string): Promise<RuleTestResult> {
   const rules = await listEnabledRules(db, teamId);
   const calls = /\s/.test(input)
-    ? [{ toolName: 'Bash', target: input, command: input, writes: shellWrites(input) }]
+    ? [{ toolName: 'Bash', target: input, command: input, ...readShell(input) }]
     : EDIT_TOOLS.map((toolName) => ({ toolName, target: input, command: null }));
 
   let result: RuleTestResult = { decision: 'none', ruleId: null, shadowIds: [] };
@@ -54,11 +54,14 @@ export async function testRules(db: DbOrTx, teamId: string, input: string): Prom
 export async function previewRule(db: DbOrTx, teamId: string, rule: { tool: string; pattern: string }, now: Date): Promise<RulePreview> {
   const candidate: MatchableRule = { ...rule, id: 'preview', name: 'preview', action: 'block', mode: 'enforce', enabled: true, createdAt: now };
   const calls = await listRecentToolCalls(db, teamId, new Date(now.getTime() - STATS_DAYS * DAY_MS));
+  const coversBash = rule.tool.split('|').some((name) => ['Bash', '*'].includes(name.trim()));
   let count = 0;
   const examples = new Set<string>();
   for (const { toolName, target, writes } of calls) {
     // Stored commands are already redacted, so examples never show a secret.
-    if (!ruleMatches(candidate, { toolName: toolName!, target, command: toolName === 'Bash' ? target : null, writes: writes ?? [] })) continue;
+    const command = toolName === 'Bash' ? target : null;
+    const commands = command && coversBash ? readShell(command).commands : [];
+    if (!ruleMatches(candidate, { toolName: toolName!, target, command, commands, writes: writes ?? [] })) continue;
     count++;
     if (examples.size < 3) examples.add(target!);
   }

@@ -5,7 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+**When you update:** command rules that are already live will stop and hold more than before.
+
 ### Changed
+- **Command rules see through wrappers.** A rule for `npm publish*` now also covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)` and `/usr/local/bin/npm publish`. Before, anything in front of a command got it past the rule. Existing rules cover this without changes, and the test lane and new-rule preview show it.
 - **Approvals name the file:** when a shell command is held because of a file it writes, the notification and the approval show that file and the rule, instead of only a long command. The phone screen lists every such file above the command. "Always allow this" reads "Always allow this command" there, since that is what it allows.
 - Every approval notification now says which rule held the action.
 
@@ -20,6 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 - Updated `ws`, `semver` and `minimatch`, which had published security advisories. The one in `ws`, which runs the live channel, could let someone use up the server's memory.
+
+### Known limits
+- Command rules match what's written, so other spellings need their own rule: `rm -fr /`, `git push origin +main`, `pnpm publish`. Commands run on another machine or in a container (`ssh`, `docker exec`) and script files aren't read.
 
 ## [0.2.0] - 2026-12-26
 
