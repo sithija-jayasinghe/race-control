@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderApp } from './helpers.tsx';
+import { fakeServer, renderApp } from './helpers.tsx';
 import { FakeWebSocket } from './setup.ts';
 
 afterEach(() => {
@@ -65,5 +65,12 @@ describe('public demo', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/sign-in']);
     expect(screen.getByRole('link', { name: 'Set up your own' })).toBeInTheDocument();
+  });
+
+  it('is linked from the sign-in page', async () => {
+    fakeServer();
+    renderApp('/sign-in');
+
+    expect(await screen.findByRole('link', { name: 'Watch a demo race' })).toHaveAttribute('href', '/demo');
   });
 });

@@ -45,20 +45,11 @@ describe('empty track', () => {
 });
 
 describe('demo race', () => {
-  it('shows sample drivers, clearly marked, and returns to the empty track', async () => {
+  it('is one click away from the empty track', async () => {
     fakeServer({ signedIn: true });
-    const { router } = openPitWall();
-    const user = userEvent.setup();
+    openPitWall();
 
-    await user.click(await screen.findByRole('button', { name: 'Watch a demo race' }));
-
-    expect(router.state.location.search).toBe('?demo=1');
-    expect(screen.getByRole('region', { name: 'Timing tower' })).toBeInTheDocument();
-    expect(screen.getByText('Demo')).toBeInTheDocument();
-    expect(screen.getByLabelText('Agents by status')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Exit demo' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'No cars on track' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Watch a demo race' })).toHaveAttribute('href', '/demo');
   });
 });
 
