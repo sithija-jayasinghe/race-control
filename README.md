@@ -53,7 +53,7 @@ pnpm dev
 
 Open http://localhost:5173 and sign in with any email address. The sign-in link is printed in the terminal.
 
-Then start the race from the video in a second terminal, using that same address, and switch to "Demo team" in the dashboard:
+Then start the race from the recording in a second terminal, using that same address, and switch to "Demo team" in the dashboard:
 
 ```bash
 pnpm simulate --viewer you@example.com
