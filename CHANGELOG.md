@@ -5,11 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+Anyone can now [watch a race](https://race-control.onrender.com/demo) on the real Pit wall without signing in.
+
+**When you update:** nothing to change. Your own server gets the demo at `/demo` too.
+
 ### Added
 - **A public demo:** `/demo` plays a recorded race on the real Pit wall, with no sign-in. Visitors see a yellow flag, a stopped `.env` edit and a Team Radio message, and can approve or deny a migration themselves. It runs in the browser and never touches a team's data. The sign-in page links to it.
 
 ### Changed
 - "Watch a demo race" on an empty Pit wall opens the same demo, instead of a still picture with sample drivers.
+
+### Fixed
+- Checking a command with a very long chain of wrappers (thousands of `sudo` in a row) no longer slows the hook down. Which commands your rules catch hasn't changed.
 
 ## [0.3.0] - 2026-12-26
 
@@ -97,7 +106,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sithija-jayasinghe/race-control/releases/tag/v0.1.0
