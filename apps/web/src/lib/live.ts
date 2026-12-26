@@ -39,11 +39,16 @@ export function applyLiveMessage(queryClient: QueryClient, teamId: string, messa
     );
   } else if (message.type === 'event') {
     // A held event comes again once a lead decides, with its new outcome: replace it in place.
-    queryClient.setQueryData<LiveEvent[]>(eventsKey(teamId), (old = []) =>
+    const key = eventsKey(teamId);
+    const state = queryClient.getQueryState(key);
+    queryClient.setQueryData<LiveEvent[]>(key, (old = []) =>
       old.some((e) => e.id === message.event.id)
         ? old.map((e) => (e.id === message.event.id ? message.event : e))
         : [...old, message.event].slice(-MAX_EVENTS),
     );
+    // Until the feed has been fetched, this list is only what arrived live: mark it, so the Pit wall
+    // still fetches what came before.
+    if (!state?.data || state.isInvalidated) void queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' });
   } else if (message.type === 'flag') {
     queryClient.setQueryData<YellowFlag[]>(flagsKey(teamId), (old = []) => upsertFlag(old, message.flag));
   } else if (message.type === 'radio') {
@@ -59,8 +64,8 @@ export function applyLiveMessage(queryClient: QueryClient, teamId: string, messa
 
 /**
  * Keeps a WebSocket open to the team's live channel and folds every message into the query cache.
- * Reconnects with backoff (1 s, 2 s, 4 s… up to 30 s) and re-fetches sessions, flags and approvals after reconnecting,
- * so nothing that happened while offline is missed.
+ * Reconnects with backoff (1 s, 2 s, 4 s… up to 30 s) and re-fetches sessions, events, flags and approvals after
+ * reconnecting, so nothing that happened while offline is missed.
  */
 export function useLiveTeam(teamId: string): LiveStatus {
   const queryClient = useQueryClient();
@@ -78,6 +83,7 @@ export function useLiveTeam(teamId: string): LiveStatus {
         attempt = 0;
         setStatus('live');
         void queryClient.invalidateQueries({ queryKey: sessionsKey(teamId) });
+        void queryClient.invalidateQueries({ queryKey: eventsKey(teamId) });
         void queryClient.invalidateQueries({ queryKey: flagsKey(teamId) });
         void queryClient.invalidateQueries({ queryKey: approvalsKey(teamId) });
       };

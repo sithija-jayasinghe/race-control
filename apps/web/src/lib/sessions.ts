@@ -1,5 +1,5 @@
-import { agentSessionSchema, hookSetupSchema, liveEventSchema, sessionTimelineSchema } from '@race-control/shared';
-import { useQuery } from '@tanstack/react-query';
+import { agentSessionSchema, hookSetupSchema, liveEventSchema, sessionTimelineSchema, type LiveEvent } from '@race-control/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '@/lib/api';
 
@@ -28,9 +28,18 @@ export function useHookSetup() {
 
 /** The team's recent events (oldest first). The live channel appends new ones to the same cache. */
 export function useTeamEvents(teamId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = ['teams', teamId, 'events'];
   return useQuery({
-    queryKey: ['teams', teamId, 'events'],
-    queryFn: () => api(`/teams/${teamId}/events`, { schema: z.array(liveEventSchema) }),
+    queryKey,
+    queryFn: async () => {
+      const fetched = await api(`/teams/${teamId}/events`, { schema: z.array(liveEventSchema) });
+      // Keep events that arrived live while the server was answering.
+      const last = fetched.at(-1)?.createdAt ?? '';
+      const known = new Set(fetched.map((e) => e.id));
+      const newer = (queryClient.getQueryData<LiveEvent[]>(queryKey) ?? []).filter((e) => e.createdAt >= last && !known.has(e.id));
+      return [...fetched, ...newer];
+    },
     staleTime: Infinity,
   });
 }

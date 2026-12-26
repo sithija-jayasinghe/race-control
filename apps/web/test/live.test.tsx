@@ -1,10 +1,10 @@
-import { LIVE_REMOVED_CODE } from '@race-control/shared';
+import { LIVE_REMOVED_CODE, type LiveEvent } from '@race-control/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { applyLiveMessage, eventsKey } from '../src/lib/live.ts';
 import { sessionsKey } from '../src/lib/sessions.ts';
-import { TEAM, TEAMMATE, agentSession, fakeServer, renderApp } from './helpers.tsx';
+import { TEAM, TEAMMATE, agentSession, fakeServer, liveEvent, renderApp } from './helpers.tsx';
 import { FakeWebSocket } from './setup.ts';
 
 const openPitWall = () => renderApp(`/t/${TEAM.id}`);
@@ -94,6 +94,42 @@ describe('live channel', () => {
     unmount();
 
     expect(socket.closed).toBe(true);
+  });
+});
+
+describe('the event feed', () => {
+  const files = (queryClient: QueryClient) => queryClient.getQueryData<LiveEvent[]>(eventsKey(TEAM.id))?.map((e) => e.target);
+  const event = (target: string, minute: number) => liveEvent({ target, createdAt: `2026-10-30T10:0${minute}:00.000Z` });
+
+  it('fetches what happened while the connection was down', async () => {
+    const server = fakeServer({ signedIn: true });
+    server.state.events.set(TEAM.id, [event('before.ts', 1)]);
+    const { queryClient } = openPitWall();
+    const socket = await connectedSocket();
+    await waitFor(() => expect(files(queryClient)).toEqual(['before.ts']));
+
+    const opened = FakeWebSocket.instances.length;
+    act(() => socket.close());
+    server.state.events.set(TEAM.id, [event('before.ts', 1), event('missed.ts', 2)]);
+    await waitFor(() => expect(FakeWebSocket.instances.length).toBe(opened + 1), { timeout: 2000 });
+    act(() => FakeWebSocket.latest().open());
+
+    await waitFor(() => expect(files(queryClient)).toEqual(['before.ts', 'missed.ts']));
+  });
+
+  it('still loads earlier events on the Pit wall after some arrived on another page', async () => {
+    const server = fakeServer({ signedIn: true });
+    const live = event('live.ts', 2);
+    const { queryClient, router } = renderApp(`/t/${TEAM.id}/team`);
+    const socket = await connectedSocket();
+    act(() => socket.receive({ type: 'event', event: live }));
+    act(() => socket.receive({ type: 'event', event: event('live-2.ts', 3) }));
+    server.state.events.set(TEAM.id, [event('earlier.ts', 1), live]);
+
+    await act(() => router.navigate(`/t/${TEAM.id}`));
+
+    // live-2.ts isn't in the server's answer yet, and is kept.
+    await waitFor(() => expect(files(queryClient)).toEqual(['earlier.ts', 'live.ts', 'live-2.ts']));
   });
 });
 

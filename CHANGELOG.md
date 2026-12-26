@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **File rules work on Windows.** Paths like `C:\code\api\.env` never matched, so rules on files did nothing there. Windows and Mac agents now also share yellow flags and Team Radio. Tested with the paths Claude Code sends, not yet on a Windows computer.
 - Yellow flags and Team Radio no longer count edits that never happened: ones a rule blocked, a lead denied or nobody answered. A held edit counts once it's approved.
 - Someone removed from a team stops getting its live updates right away. Before, a page they already had open kept showing them.
+- The Pit wall catches up after the connection drops, and loads earlier activity when you come to it from another page. Before, the map could miss both until you reloaded.
 
 ## [0.2.0] - 2026-12-26
 
