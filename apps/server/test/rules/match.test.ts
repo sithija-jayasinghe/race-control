@@ -230,11 +230,20 @@ describe('files a shell command writes', () => {
     expect(evaluateRules([approve, seeds, one], call)).toMatchObject({ enforced: approve, files: ['db/migrations/2.sql', 'db/seeds/a.sql'] });
   });
 
-  it("aren't listed when the command itself needs a lead, or the call is stopped or allowed", () => {
-    const publish = rule({ tool: 'Bash', pattern: 'npm publish*', action: 'approve' });
+  it("never hide a command that needs a lead too, whichever rule is older", () => {
+    const publish = () => rule({ tool: 'Bash', pattern: 'npm publish*', action: 'approve' });
     const file = 'db/migrations/1.sql';
 
-    expect(evaluateRules([publish, migrations()], shell(`npm publish > ${file}`, file))).toEqual({ shadow: [], enforced: publish });
+    for (const command of [`npm publish > ${file}`, `npm publish && rm ${file}`]) {
+      for (const rules of [[publish(), migrations()], [migrations(), publish()]]) {
+        expect(evaluateRules(rules, shell(command, file))).toEqual({ shadow: [], enforced: rules[0] });
+      }
+    }
+  });
+
+  it("aren't listed when the call is stopped or allowed", () => {
+    const file = 'db/migrations/1.sql';
+
     expect(evaluateRules([migrations(), rule({ pattern: '**', tool: '*' })], shell(`rm ${file}`, file)).files).toBeUndefined();
     expect(evaluateRules([migrations(), rule({ tool: 'Write', pattern: file, action: 'allow' })], shell(`rm ${file}`, file)).files).toBeUndefined();
     expect(evaluateRules([rule({ ...migrations(), mode: 'shadow' })], shell(`rm ${file}`, file)).files).toBeUndefined();

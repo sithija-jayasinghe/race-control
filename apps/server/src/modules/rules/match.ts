@@ -130,7 +130,7 @@ export type Evaluation<R extends MatchableRule = MatchableRule> = {
   shadow: R[];
   /** The enforced rule that decides, if any. */
   enforced?: R;
-  /** When a shell command needs a lead because of files it writes: those files. */
+  /** When a shell command needs a lead only because of files it writes: those files. */
   files?: string[];
 };
 
@@ -165,8 +165,9 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   if (!approve) return { shadow, enforced: allows[0] };
 
   const written = uncovered.filter((subject) => subject.tools === EDIT_TOOLS);
-  // Held for a command in the chain, not a file: the command says what it's about.
-  if (!written.some((subject) => covers(approve, subject))) return { shadow, enforced: approve };
+  // A command in the chain needs a lead too, whichever rule is older: the files alone would hide it.
+  const needsCommand = uncovered.some((subject) => !written.includes(subject) && approves.some((rule) => covers(rule, subject)));
+  if (written.length === 0 || needsCommand) return { shadow, enforced: approve };
   const files = approves.flatMap((rule) => written.filter((subject) => covers(rule, subject)).map((subject) => subject.text));
   return { shadow, enforced: approve, files: [...new Set(files)] };
 }
