@@ -121,7 +121,8 @@ Desktop                                              Phone
 | Link landing | `/auth/verify#token=…` | 1 |
 | Invite | `/invite#token=…` | 1 |
 | Create your team | `/start` | 1 |
-| Pit wall (Week 1: empty track, connect checklist, and a demo race at `?demo=1`) | `/t/:teamId` | 1, live map in Week 3 |
+| Pit wall (Week 1: empty track and connect checklist) | `/t/:teamId` | 1, live map in Week 3 |
+| Public demo: the Pit wall playing a recorded race. A **Demo** tag replaces the team menu, **Set up your own** replaces the account menu, and there is no icon rail | `/demo` | 6 |
 | Team: members and invite links | `/t/:teamId/team` | 1 |
 | Settings: your tokens, theme, and Connect Claude Code (where to add the hooks, and **If Race Control is down: Carry on / Block**, with one line on what Block means) | `/t/:teamId/settings` | 1 |
 | Sessions (filter by status) and session timeline | `/t/:teamId/sessions`, `/t/:teamId/sessions/:id` | 3 |
