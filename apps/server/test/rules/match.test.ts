@@ -120,6 +120,11 @@ describe('ruleMatches', () => {
     ['git push origin main --force-with-lease', true],
     ['git push origin main -f', true],
     ['git push -u origin main -f', true],
+    ['git push origin +main', true],
+    ['git push origin +HEAD:main', true],
+    ['git push -u origin +refs/heads/main', true],
+    ['git push origin +main-fix', false],
+    ['git push origin +feature', false],
     ['git push origin main', false],
     ['git push origin main --follow-tags', false],
     ['git push origin main --no-verify', false],
@@ -151,6 +156,17 @@ describe('ruleMatches', () => {
   ])('deleting everything: %s is caught: %s', (command, caught) => {
     const rules = STARTER_RULES.filter((r) => r.pattern.startsWith('rm ')).map((r) => rule({ ...r }));
     expect(rules.some((r) => ruleMatches(r, { ...bash(command), ...readShell(command) }))).toBe(caught);
+  });
+
+  it.each([
+    ['npm publish --tag beta', true],
+    ['pnpm publish', true],
+    ['sudo pnpm publish --access public', true],
+    ['pnpm run publish-docs', false],
+    ['echo "pnpm publish"', false],
+  ])('publishing: %s is held: %s', (command, held) => {
+    const rules = STARTER_RULES.map((r) => rule({ ...r }));
+    expect(evaluateRules(rules, { ...bash(command), ...readShell(command) }).enforced?.action).toBe(held ? 'approve' : undefined);
   });
 
   it('catches what each starter rule is for, and not its near misses', () => {

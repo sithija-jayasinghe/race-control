@@ -38,8 +38,11 @@ export const STARTER_RULES: StarterRule[] = [
   // The same push with the flag at the end. Wildcards can't match both orders without catching `main-fix`.
   { name: 'No force push to main (--force last)', tool: 'Bash', pattern: 'git push*main* --force*', action: 'block' },
   { name: 'No force push to main (-f last)', tool: 'Bash', pattern: 'git push*main* -f*', action: 'block' },
+  // A `+` in front of the branch forces the push too.
+  { name: 'No force push to main (+main)', tool: 'Bash', pattern: 'git push* +*main', action: 'block' },
   { name: 'Migrations need a lead', tool: FILE_EDITS, pattern: '**/migrations/**', action: 'approve' },
   { name: 'Publishing needs a lead', tool: 'Bash', pattern: 'npm publish*', action: 'approve' },
+  { name: 'Publishing with pnpm needs a lead', tool: 'Bash', pattern: 'pnpm publish*', action: 'approve' },
 ];
 
 /** A team can have at most this many rules. */
