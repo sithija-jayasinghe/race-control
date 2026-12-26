@@ -5,7 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-**When you update:** command rules that are already live will stop and hold more than before.
+## [0.3.0] - 2026-12-26
+
+Command rules now catch commands hidden behind others, such as `sudo npm publish`, and a restart no longer lets a waiting action through.
+
+**When you update:** command rules that are already live will stop and hold more than before. Existing teams don't get the new starter rules by themselves; the entries below say how to add them. If you start the server with your own command, put `exec` before `node`, as in `render.yaml`: without it, the server may not hear the stop signal, and a restart can still let a waiting action through. There are no new environment variables.
 
 ### Changed
 - **Command rules see through wrappers.** A rule for `npm publish*` now also covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)` and `/usr/local/bin/npm publish`. Before, anything in front of a command got it past the rule. Existing rules cover this without changes, and the test lane and new-rule preview show it.
@@ -20,7 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Yellow flags and Team Radio no longer count edits that never happened: ones a rule blocked, a lead denied or nobody answered. A held edit counts once it's approved.
 - Someone removed from a team stops getting its live updates right away. Before, a page they already had open kept showing them.
 - The Pit wall catches up after the connection drops, and loads earlier activity when you come to it from another page. Before, the map could miss both until you reloaded.
-- **Force pushes with the flag at the end** (`git push origin main --force` or `-f`) are now covered by two more starter rules. New teams get them. Existing teams keep the rules they have: to add these, make two Block rules for `Bash` on the Rules page, with the patterns `git push*main* --force*` and `git push*main* -f*`.
+- **Force pushes with the flag at the end** (`git push origin main --force` or `-f`) are now covered by two more starter rules. New teams get them. Existing teams keep the rules they have: to add these, make two Stop rules for `Bash` on the Rules page, with the patterns `git push*main* --force*` and `git push*main* -f*`.
 
 ### Security
 - Updated `ws`, `semver` and `minimatch`, which had published security advisories. The one in `ws`, which runs the live channel, could let someone use up the server's memory.
@@ -87,6 +91,7 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sithija-jayasinghe/race-control/releases/tag/v0.1.0
