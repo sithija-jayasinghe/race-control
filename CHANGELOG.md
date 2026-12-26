@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Command rules see through wrappers.** A rule for `npm publish*` now also covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)` and `/usr/local/bin/npm publish`. Before, anything in front of a command got it past the rule. Existing rules cover this without changes, and the test lane and new-rule preview show it.
 - **Approvals name the file:** when a shell command is held because of a file it writes, the notification and the approval show that file and the rule, instead of only a long command. The phone screen lists every such file above the command. "Always allow this" reads "Always allow this command" there, since that is what it allows.
 - Every approval notification now says which rule held the action.
+- **Starter rules catch more spellings:** deleting `/` in any form (`rm -fr /`, `rm -r -f /`, `rm -rf /*`, `rm -rf / --no-preserve-root`), force pushes written as `git push origin +main`, and `pnpm publish`. New teams get them. Existing teams keep the rules they have. To add these, make rules for `Bash` on the Rules page: Stop with the patterns `rm -* /`, `rm -* /?`, `rm -* / *` and `git push* +*main`, and Pit with `pnpm publish*`.
 
 ### Fixed
 - **A restart no longer lets a waiting action through.** When the server stops, for example for a deploy, every action waiting for a lead is now denied and the agent is told to try again. Before, the connection dropped and the agent carried on.
@@ -25,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Updated `ws`, `semver` and `minimatch`, which had published security advisories. The one in `ws`, which runs the live channel, could let someone use up the server's memory.
 
 ### Known limits
-- Command rules match what's written, so other spellings need their own rule: `rm -fr /`, `git push origin +main`, `pnpm publish`. Commands run on another machine or in a container (`ssh`, `docker exec`) and script files aren't read.
+- Command rules match what's written, so other spellings need their own rule: `npm --tag x publish`, `pnpm -r publish`, `yarn publish`, `rm -rf ~`. Commands run on another machine or in a container (`ssh`, `docker exec`) and script files aren't read.
 
 ## [0.2.0] - 2026-12-26
 
