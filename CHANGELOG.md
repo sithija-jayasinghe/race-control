@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Command rules now catch commands hidden behind others, such as `sudo npm publish`, and a restart no longer lets a waiting action through.
 
-**When you update:** command rules that are already live will stop and hold more than before. Existing teams don't get the new starter rules by themselves; the entries below say how to add them. There are no new settings or environment variables.
+**When you update:** command rules that are already live will stop and hold more than before. Existing teams don't get the new starter rules by themselves; the entries below say how to add them. If you start the server with your own command, put `exec` before `node`, as in `render.yaml`: without it, the server may not hear the stop signal, and a restart can still let a waiting action through. There are no new environment variables.
 
 ### Changed
 - **Command rules see through wrappers.** A rule for `npm publish*` now also covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)` and `/usr/local/bin/npm publish`. Before, anything in front of a command got it past the rule. Existing rules cover this without changes, and the test lane and new-rule preview show it.
