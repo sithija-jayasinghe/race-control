@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Yellow flags and Team Radio no longer count edits that never happened: ones a rule blocked, a lead denied or nobody answered. A held edit counts once it's approved.
 - Someone removed from a team stops getting its live updates right away. Before, a page they already had open kept showing them.
 - The Pit wall catches up after the connection drops, and loads earlier activity when you come to it from another page. Before, the map could miss both until you reloaded.
+- **Force pushes with the flag at the end** (`git push origin main --force` or `-f`) are now covered by two more starter rules. New teams get them. Existing teams keep the rules they have: to add these, make two Block rules for `Bash` on the Rules page, with the patterns `git push*main* --force*` and `git push*main* -f*`.
 
 ## [0.2.0] - 2026-12-26
 

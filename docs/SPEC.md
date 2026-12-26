@@ -202,7 +202,7 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 Starter rules seeded for every new team, in shadow mode (file edits means `Edit|MultiEdit|Write|NotebookEdit`):
 - Block file edits on `**/.env*`
 - Block `Bash` matching `rm -rf /`
-- Block `Bash` matching `git push*-f*main*` (force push to main)
+- Block `Bash` matching `git push*-f*main*`, `git push*main* --force*` and `git push*main* -f*` (force push to main, with the flag before or after the branch)
 - Approve file edits on `**/migrations/**`
 - Approve `Bash` matching `npm publish*`
 
