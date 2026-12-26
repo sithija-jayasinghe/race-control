@@ -323,12 +323,14 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     });
   publishEvent(decision);
 
-  // An edit may raise or extend a yellow flag on that file.
-  if (edited.length > 0 && repoKey) {
-    for (const flag of await findYellowFlags(deps.db, auth.teamId, now, { repoKey, targets: edited })) {
+  // An edit may raise or extend a yellow flag on that file. A held one only counts once a lead approves it.
+  const publishFlags = async () => {
+    if (edited.length === 0 || !repoKey) return;
+    for (const flag of await findYellowFlags(deps.db, auth.teamId, deps.now(), { repoKey, targets: edited })) {
       deps.bus.publish(auth.teamId, { type: 'flag', flag });
     }
-  }
+  };
+  if (decision !== 'pending') await publishFlags();
 
   let additionalContext: string | undefined;
   if (ids.radio && inRepo) {
@@ -357,5 +359,6 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     signal: options.signal,
   });
   publishEvent(permission.decision);
+  if (permission.decision === 'allow') await publishFlags();
   return { permission, additionalContext };
 }

@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A restart no longer lets a waiting action through.** When the server stops, for example for a deploy, every action waiting for a lead is now denied and the agent is told to try again. Before, the connection dropped and the agent carried on.
 - Rules no longer miss a long command or description that has an emoji exactly where Race Control shortens it. The hook failed there, so the action went ahead unchecked.
 - **File rules work on Windows.** Paths like `C:\code\api\.env` never matched, so rules on files did nothing there. Windows and Mac agents now also share yellow flags and Team Radio. Tested with the paths Claude Code sends, not yet on a Windows computer.
+- Yellow flags and Team Radio no longer count edits that never happened: ones a rule blocked, a lead denied or nobody answered. A held edit counts once it's approved.
 
 ## [0.2.0] - 2026-12-26
 
