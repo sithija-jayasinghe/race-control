@@ -178,7 +178,7 @@ export function ApprovalPage() {
                   {data.repoName && `${data.repoName} · `}
                   {agentName(data)}
                 </p>
-                {/* All of it: approving lets the whole command run. */}
+                {/* Not clipped (the server stores up to 2,000 characters): approving lets the whole command run. */}
                 <p className="rounded-[10px] border border-glass-line bg-black/35 px-2.5 py-2 font-mono text-xs break-all whitespace-pre-wrap">
                   {data.target ?? data.summary}
                 </p>
