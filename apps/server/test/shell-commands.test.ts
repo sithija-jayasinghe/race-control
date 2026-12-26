@@ -43,6 +43,12 @@ describe('the commands a shell command runs', () => {
     expect(readShell('bash -c "npm publish"').commands.at(-1)).toEqual({ text: 'npm publish', outer: [] });
   });
 
+  it('are found behind any number of wrappers, quickly', () => {
+    const start = performance.now();
+    expect(commands(`${'sudo '.repeat(19_000)}npm publish`)).toContain('npm publish');
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('are limited in number and length', () => {
     const many = commands(Array.from({ length: 5000 }, (_, i) => `echo ${i}`).join(';'));
     expect(many.join('').length).toBeLessThanOrEqual(10_000);

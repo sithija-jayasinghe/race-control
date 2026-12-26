@@ -24,6 +24,8 @@ const MAX_WORK = 300_000;
 /** Commands are matched against every rule, so what's returned is limited, like the typed text is. */
 const MAX_COMMAND_TEXT = 2000;
 const MAX_COMMANDS_TEXT = 10_000;
+/** Layers kept of `sudo env nohup …`, besides the command itself. */
+const MAX_FORMS = 8;
 /** Stands in for an argument that can't be known, so a rule for exactly `npm publish` isn't one for `npm publish $X`. */
 const UNKNOWN = '$?';
 
@@ -411,9 +413,11 @@ function addFile(ctx: Context, state: State, written: string) {
 
 /** Notes a command and the ones inside it. `forms` go from the outermost to the innermost. */
 function addCommand(ctx: Context, forms: string[][]) {
+  const texts = forms.map((form) => form.join(' ').slice(0, MAX_COMMAND_TEXT).trim());
+  // Long layers mustn't use up the room for the command inside them.
+  const kept = texts.slice(0, -1).join('').length > MAX_COMMAND_TEXT ? texts.slice(-1) : texts;
   const outer: string[] = [];
-  for (const form of forms) {
-    const text = form.join(' ').slice(0, MAX_COMMAND_TEXT).trim();
+  for (const text of kept) {
     if (!text || outer.at(-1) === text) continue;
     const key = [...outer, text].join('\0');
     if (!ctx.commands.has(key)) {
@@ -578,7 +582,7 @@ function runArgs(
 ): void {
   let rest = argv;
   let name = posix.basename(rest[0] ?? '');
-  const form = () => [name, ...options.shown.slice(argv.length - rest.length + 1)];
+  const form = () => (rest.length > 0 ? [name, ...options.shown.slice(argv.length - rest.length + 1)] : []);
   const forms = [form()];
   while (Object.hasOwn(WRAPPERS, name)) {
     let i = 1;
@@ -590,11 +594,13 @@ function runArgs(
     }
     rest = rest.slice(i);
     name = posix.basename(rest[0] ?? '');
-    forms.push(rest.length > 0 ? form() : []);
+    if (forms.length < MAX_FORMS) forms.push(form());
   }
+  // The command itself always counts, however much is in front of it.
+  forms.push(form());
   const args = rest.slice(1);
   if (name === 'git') forms.push(plainGit(forms.at(-1)!.slice(1)));
-  spend(ctx, forms.length * argv.length);
+  spend(ctx, argv.length);
   addCommand(ctx, forms);
   const add = (paths: string[], from = state) => paths.forEach((path) => addFile(ctx, from, path));
 
