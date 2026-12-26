@@ -593,25 +593,26 @@ function runArgs(
   /** `shown` is `argv` with unknown arguments marked, for command rules. */
   options: { folder: boolean; heredoc: Heredoc | null; depth: number; shown: string[]; typed: string | null },
 ): void {
-  let rest = argv;
-  let name = posix.basename(rest[0] ?? '');
-  const form = () => (rest.length > 0 ? [name, ...options.shown.slice(argv.length - rest.length + 1)] : []);
+  // Where the command starts, past the wrappers. An index, since copying what's left at each step is slow for long chains.
+  let start = 0;
+  let name = posix.basename(argv[0] ?? '');
+  const form = () => (start < argv.length ? [name, ...options.shown.slice(start + 1)] : []);
   const forms = [form()];
   while (Object.hasOwn(WRAPPERS, name)) {
-    let i = 1;
-    for (; i < rest.length; i++) {
-      const arg = rest[i]!;
+    let i = start + 1;
+    for (; i < argv.length; i++) {
+      const arg = argv[i]!;
       if (arg.startsWith('-') && arg.length > 1) {
         if ((arg.length === 2 && WRAPPERS[name]!.includes(arg[1]!)) || WRAPPER_LONG.test(arg)) i++;
       } else if (!(name === 'env' && ASSIGNMENT.test(arg)) && !(name === 'timeout' && /^[\d.]+[smhd]?$/.test(arg))) break;
     }
-    rest = rest.slice(i);
-    name = posix.basename(rest[0] ?? '');
+    start = i;
+    name = posix.basename(argv[start] ?? '');
     if (forms.length < MAX_FORMS) forms.push(form());
   }
   // The command itself always counts, however much is in front of it.
   forms.push(form());
-  const args = rest.slice(1);
+  const args = argv.slice(start + 1);
   if (name === 'git') forms.push(plainGit(forms.at(-1)!.slice(1)));
   spend(ctx, argv.length);
   addCommand(ctx, forms, options.typed);
