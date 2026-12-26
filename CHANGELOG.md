@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
-- **Approvals name the file:** when a shell command is held because of a file it writes, the notification and the approval show that file and the rule, instead of only a long command. The phone screen lists every such file above the full command. "Always allow this" reads "Always allow this command" there, since that is what it allows.
+- **Approvals name the file:** when a shell command is held because of a file it writes, the notification and the approval show that file and the rule, instead of only a long command. The phone screen lists every such file above the command. "Always allow this" reads "Always allow this command" there, since that is what it allows.
 - Every approval notification now says which rule held the action.
 
 ## [0.2.0] - 2026-12-26
