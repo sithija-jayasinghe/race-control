@@ -2,7 +2,8 @@ import { posix } from 'node:path';
 import { pythonWrites } from './python-writes.ts';
 import { toPosixPath } from './windows-paths.ts';
 
-// Which files a shell command writes to, so file rules also cover edits made through Bash (SPEC section 5).
+// Which files a shell command writes to, so file rules also cover edits made through Bash, and which commands
+// it runs, so command rules see through `sudo`, `sh -c` and the like (SPEC section 5).
 //
 // This reads a command, it never runs one. It understands redirects and the usual file commands, follows
 // `cd` and simple variables, and skips anything it can't work out (`> $(…)`, a script that writes files
@@ -20,6 +21,21 @@ const MAX_VALUES = 50;
  * The heaviest of 2,960 real commands needed about 31,000.
  */
 const MAX_WORK = 300_000;
+/** Commands are matched against every rule, so what's returned is limited, like the typed text is. */
+const MAX_COMMAND_TEXT = 2000;
+const MAX_COMMANDS_TEXT = 10_000;
+/** Stands in for an argument that can't be known, so a rule for exactly `npm publish` isn't one for `npm publish $X`. */
+const UNKNOWN = '$?';
+
+/**
+ * A command as it runs, with quotes, spacing, variables and folders (`/usr/bin/npm`) worked out. May hold
+ * secrets that were in the command: match on it, never store, log or show it.
+ */
+export type ShellCommand = {
+  text: string;
+  /** The same command with what was in front of it, outermost first: `sudo npm publish` around `npm publish`. */
+  outer: string[];
+};
 
 type Part =
   | { kind: 'text'; text: string }
@@ -235,6 +251,8 @@ type State = {
 
 type Context = {
   files: Set<string>;
+  commands: Map<string, ShellCommand>;
+  commandsText: number;
   home: string;
   root: string | undefined;
   work: number;
@@ -248,6 +266,7 @@ function spend(ctx: Context, amount: number) {
 }
 
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+/** Before a command: `if npm publish`, `{ npm publish`. */
 const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'time', 'fi', 'done']);
 /** Commands that run the command after them, and their options that take a value. */
 const WRAPPERS: Record<string, string> = {
@@ -256,11 +275,18 @@ const WRAPPERS: Record<string, string> = {
   command: '',
   builtin: '',
   exec: 'a',
+  doas: 'uC',
+  setsid: '',
+  stdbuf: 'ioe',
   nohup: '',
   nice: 'n',
   timeout: 'ks',
   xargs: 'IinLPsdaE',
 };
+/** The wrappers' long options that take the next argument as their value. */
+const WRAPPER_LONG = /^--(?:user|group|host|prompt|chdir|chroot|role|type|command-timeout|close-from|unset|adjustment|signal|kill-after|input|output|error|max-args|max-procs|max-lines|max-chars|delimiter|arg-file)$/;
+/** git's own options, before its command, that take the next argument as their value. */
+const GIT_VALUED = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--attr-source']);
 const DECLARE = new Set(['export', 'local', 'declare', 'readonly', 'typeset']);
 /** Never expanded: the value would end up in a stored file path, where nothing marks it as a secret. */
 const SECRET_NAME = /pass|pwd|secret|token|key|auth|cred/i;
@@ -383,6 +409,29 @@ function addFile(ctx: Context, state: State, written: string) {
   if (full !== '.' && full.length <= MAX_PATH) ctx.files.add(full);
 }
 
+/** Notes a command and the ones inside it. `forms` go from the outermost to the innermost. */
+function addCommand(ctx: Context, forms: string[][]) {
+  const outer: string[] = [];
+  for (const form of forms) {
+    const text = form.join(' ').slice(0, MAX_COMMAND_TEXT).trim();
+    if (!text || outer.at(-1) === text) continue;
+    const key = [...outer, text].join('\0');
+    if (!ctx.commands.has(key)) {
+      if (ctx.commandsText + text.length > MAX_COMMANDS_TEXT) return;
+      ctx.commandsText += text.length;
+      ctx.commands.set(key, { text, outer: [...outer] });
+    }
+    outer.push(text);
+  }
+}
+
+/** `git -C api push` is `git push`: without git's own options. */
+function plainGit(args: string[]): string[] {
+  let i = 0;
+  while (args[i]?.startsWith('-')) i += GIT_VALUED.has(args[i]!) ? 2 : 1;
+  return ['git', ...args.slice(i)];
+}
+
 function changeFolder(ctx: Context, state: State, folder: string | undefined | null) {
   const to = folder && toPosixPath(folder);
   const from = state.cwd;
@@ -451,7 +500,10 @@ function runCommand(ctx: Context, state: State, command: Command, depth: number)
   const plain = (word: Word | undefined) => (word?.length === 1 && word[0]!.kind === 'text' ? word[0]!.text : null);
 
   let skipped = 0;
-  while (skipped < words.length && KEYWORDS.has(plain(words[skipped]) ?? '')) skipped++;
+  while (skipped < words.length && KEYWORDS.has(plain(words[skipped]) ?? '')) {
+    const timed = plain(words[skipped++]) === 'time';
+    if (timed && plain(words[skipped]) === '-p') skipped++;
+  }
   words.splice(0, skipped);
   const name = plain(words[0]);
   // `[[ a > b ]]` compares.
@@ -484,7 +536,8 @@ function runCommand(ctx: Context, state: State, command: Command, depth: number)
   const expanded = words.slice(assigned).map((word) => expand(ctx, state, word, depth));
   if (!expanded[0]) return;
   // An argument that can't be known still holds its place, as an empty one that names no file.
-  runArgs(ctx, state, expanded.flatMap((v) => v ?? ['']), { folder: expanded[1] === null, heredoc: command.heredoc, depth });
+  const shown = expanded.flatMap((v) => v ?? [UNKNOWN]);
+  runArgs(ctx, state, expanded.flatMap((v) => v ?? ['']), { folder: expanded[1] === null, heredoc: command.heredoc, depth, shown });
 }
 
 /** An inline Python script: `python3 -c '…'`, or `python3 -` with a heredoc. */
@@ -520,22 +573,29 @@ function runArgs(
   ctx: Context,
   state: State,
   argv: string[],
-  options: { folder: boolean; heredoc: Heredoc | null; depth: number },
+  /** `shown` is `argv` with unknown arguments marked, for command rules. */
+  options: { folder: boolean; heredoc: Heredoc | null; depth: number; shown: string[] },
 ): void {
   let rest = argv;
   let name = posix.basename(rest[0] ?? '');
+  const form = () => [name, ...options.shown.slice(argv.length - rest.length + 1)];
+  const forms = [form()];
   while (Object.hasOwn(WRAPPERS, name)) {
     let i = 1;
     for (; i < rest.length; i++) {
       const arg = rest[i]!;
       if (arg.startsWith('-') && arg.length > 1) {
-        if (arg.length === 2 && WRAPPERS[name]!.includes(arg[1]!)) i++;
+        if ((arg.length === 2 && WRAPPERS[name]!.includes(arg[1]!)) || WRAPPER_LONG.test(arg)) i++;
       } else if (!(name === 'env' && ASSIGNMENT.test(arg)) && !(name === 'timeout' && /^[\d.]+[smhd]?$/.test(arg))) break;
     }
     rest = rest.slice(i);
     name = posix.basename(rest[0] ?? '');
+    forms.push(rest.length > 0 ? form() : []);
   }
   const args = rest.slice(1);
+  if (name === 'git') forms.push(plainGit(forms.at(-1)!.slice(1)));
+  spend(ctx, forms.length * argv.length);
+  addCommand(ctx, forms);
   const add = (paths: string[], from = state) => paths.forEach((path) => addFile(ctx, from, path));
 
   if (SHELLS.has(name)) {
@@ -629,7 +689,8 @@ function runArgs(
       const inner = args.slice(exec + 1).filter((arg) => arg !== ';' && arg !== '+');
       spend(ctx, folders.length * inner.length);
       for (const folder of folders) {
-        runArgs(ctx, state, inner.map((arg) => arg.replaceAll('{}', () => folder)), { ...options, folder: false, heredoc: null });
+        const command = inner.map((arg) => arg.replaceAll('{}', () => folder));
+        runArgs(ctx, state, command, { ...options, folder: false, heredoc: null, shown: command });
       }
       return;
     }
@@ -666,20 +727,25 @@ function runScript(ctx: Context, state: State, script: string, depth: number) {
   finish();
 }
 
+type ReadOptions = { cwd?: string; root?: string | null };
+
 /**
- * The files a shell command would write, change or delete, as full paths when `cwd` is known and relative
- * ones otherwise. `root` is the repo's top folder. Never throws: on anything unexpected it returns what it
- * has found so far.
+ * What a shell command would do. `writes`: the files it would write, change or delete, as full paths when
+ * `cwd` is known and relative ones otherwise. `commands`: every command it would run. `root` is the repo's
+ * top folder. Never throws: on anything unexpected it returns what it has found so far.
  */
-export function shellWrites(command: string, options: { cwd?: string; root?: string | null } = {}): string[] {
+export function readShell(command: string, options: ReadOptions = {}): { writes: string[]; commands: ShellCommand[] } {
   const { cwd } = options;
   const home = /^(?:(?:\/[a-z])?\/Users|\/home)\/[^/]+/i.exec(cwd ?? '')?.[0] ?? '~';
   const root = options.root?.replace(/^~(?=\/|$)/, () => home) ?? cwd;
-  const ctx: Context = { files: new Set(), home, root, work: 0 };
+  const ctx: Context = { files: new Set(), commands: new Map(), commandsText: 0, home, root, work: 0 };
   try {
     runScript(ctx, { cwd: cwd ?? '.', previous: null, vars: new Map() }, command.slice(0, MAX_LENGTH), 0);
   } catch {
     // Too much to read, or a command this can't follow. Rules on the command itself still apply.
   }
-  return [...ctx.files];
+  return { writes: [...ctx.files], commands: [...ctx.commands.values()] };
 }
+
+/** Just the files: see `readShell`. */
+export const shellWrites = (command: string, options?: ReadOptions): string[] => readShell(command, options).writes;
