@@ -23,6 +23,8 @@ export const approvalSchema = z.object({
   /** The file or (redacted) command. */
   target: z.string().nullable(),
   summary: z.string().nullable(),
+  /** The files a shell command was held for writing. Empty when it was held for anything else. */
+  files: z.array(z.string()),
   requestedAt: z.iso.datetime(),
   /** When Race Control denies it if nobody answers. */
   expiresAt: z.iso.datetime(),

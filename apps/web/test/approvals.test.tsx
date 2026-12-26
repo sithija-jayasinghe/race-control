@@ -106,6 +106,18 @@ describe('the pit lane card', () => {
     expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
+  it('names the file a command was held for, and what Always allow covers', async () => {
+    const server = fakeServer({ signedIn: true });
+    server.state.approvals.set(TEAM.id, [approval({ toolName: 'Bash', target: 'rm db/migrations/1.sql db/migrations/2.sql', files: ['db/migrations/1.sql', 'db/migrations/2.sql'] })]);
+    renderApp(`/t/${TEAM.id}`);
+
+    const card = await screen.findByRole('region', { name: 'Pit lane: Amaya wants to change' });
+    expect(within(card).getByTitle('db/migrations/1.sql')).toHaveTextContent('db/migrations/1.sql');
+    expect(within(card).getByText('+1 more')).toBeInTheDocument();
+    expect(within(card).getByText('rm db/migrations/1.sql db/migrations/2.sql')).toBeInTheDocument();
+    expect(within(card).getByRole('checkbox', { name: 'Always allow this command' })).toBeInTheDocument();
+  });
+
   it('shows developers that a lead decides', async () => {
     const server = fakeServer({ signedIn: true, role: 'developer' });
     server.state.approvals.set(TEAM.id, [approval()]);
@@ -142,6 +154,18 @@ describe('the Approvals page', () => {
     expect(screen.getAllByRole('link', { name: 'Approvals, 1 waiting' })[0]).toHaveAttribute('aria-current', 'page');
   });
 
+  it('shows files instead of the command that writes them', async () => {
+    const server = fakeServer({ signedIn: true });
+    const held = { toolName: 'Bash', target: "python3 - <<'EOF'", files: ['db/migrations/1.sql', 'db/migrations/2.sql', 'schema.sql'] };
+    server.state.approvals.set(TEAM.id, [approval(held), approval({ ...held, files: ['schema.sql'], status: 'expired', decidedAt: '2026-10-31T10:42:00.000Z' })]);
+    renderApp(`/t/${TEAM.id}/approvals`);
+
+    const waiting = await screen.findByRole('list', { name: 'Waiting' });
+    expect(within(waiting).getByRole('link')).toHaveTextContent('Amaya · changedb/migrations/1.sql+2 more');
+    expect(within(screen.getByRole('list', { name: 'Last 24 hours' })).getByRole('link')).toHaveTextContent(/^OutAmaya · change schema\.sqlno answer/);
+    expect(screen.queryByText(/python3/)).not.toBeInTheDocument();
+  });
+
   it('says how agents end up here when nothing is waiting', async () => {
     fakeServer({ signedIn: true });
     renderApp(`/t/${TEAM.id}/approvals`);
@@ -166,6 +190,18 @@ describe('the phone approval screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(/Approved\. Amaya’s agent carries on\.approved by you/);
+  });
+
+  it('lists every file a command was held for, then all of the command', async () => {
+    const server = fakeServer({ signedIn: true });
+    const files = ['db/migrations/1.sql', 'db/migrations/2.sql', 'db/migrations/3.sql'];
+    const waiting = approval({ toolName: 'Bash', target: `rm ${files.join(' ')}`, files });
+    server.state.approvals.set(TEAM.id, [waiting]);
+    renderApp(`/t/${TEAM.id}/approvals/${waiting.id}`);
+
+    const list = await screen.findByRole('list', { name: 'Files' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(files);
+    expect(screen.getByText(`rm ${files.join(' ')}`)).toBeInTheDocument();
   });
 
   it("is off track for an approval that isn't there", async () => {

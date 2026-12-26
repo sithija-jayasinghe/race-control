@@ -89,7 +89,7 @@ describe('who is notified', () => {
       ttlMs: WAIT_MS,
       message: {
         title: "amaya's agent needs your OK",
-        body: expect.stringContaining('db/migrations/0042_users.sql · api') as string,
+        body: 'write db/migrations/0042_users.sql\nMigrations need a lead · api',
         path: `/t/${teamId}/approvals/${approval!.id}`,
         tag: `approval-${approval!.id}`,
       },
@@ -187,6 +187,35 @@ describe('who is notified', () => {
 });
 
 describe('what a notification says', () => {
+  async function bodyFor(command: string) {
+    await add(lead, phone('lead-phone'));
+    await t.app.inject({
+      method: 'POST',
+      url: '/hooks/PreToolUse',
+      headers: { authorization: `Bearer ${devToken}` },
+      payload: { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w/api', tool_name: 'Bash', tool_input: { command } },
+    });
+    expect(sent).toHaveLength(1);
+    return sent[0]!.message.body;
+  }
+
+  it('names the file instead of the command that writes it', async () => {
+    const body = await bodyFor("python3 - <<'EOF'\nopen('db/migrations/1.sql', 'w').write('select 1;')\nEOF");
+    expect(body).toBe('db/migrations/1.sql\nMigrations need a lead · api');
+  });
+
+  it('counts the other files', async () => {
+    expect(await bodyFor('rm db/migrations/1.sql db/migrations/2.sql README.md db/migrations/3.sql')).toBe(
+      'db/migrations/1.sql +2 more\nMigrations need a lead · api',
+    );
+  });
+
+  it("keeps the file's name when its path is long", async () => {
+    const body = await bodyFor(`rm ${'packages/'.repeat(30)}db/migrations/0042_users.sql db/migrations/1.sql`);
+    expect(body).toMatch(/^….*\/db\/migrations\/0042_users\.sql \+1 more\nMigrations need a lead · api$/);
+    expect(body.length).toBeLessThanOrEqual(180);
+  });
+
   it('has secrets removed and long commands cut short', async () => {
     await add(lead, phone('lead-phone'));
     const secret = `sk-ant-api03-${'a'.repeat(40)}`;
@@ -201,6 +230,7 @@ describe('what a notification says', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.message.body).toContain('[REDACTED]');
     expect(JSON.stringify(sent)).not.toContain(secret);
+    expect(sent[0]!.message.body).toMatch(/…\nDeploys · api$/);
     expect(sent[0]!.message.body.length).toBeLessThanOrEqual(180);
   });
 });

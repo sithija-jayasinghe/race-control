@@ -383,6 +383,7 @@ export function approval(overrides: Partial<Approval> = {}): Approval {
     toolName: 'Write',
     target: 'db/migrations/0042_users.sql',
     summary: 'write db/migrations/0042_users.sql',
+    files: [],
     requestedAt: new Date(requestedAt).toISOString(),
     expiresAt: new Date(requestedAt + 4 * 60_000).toISOString(),
     decidedAt: null,
