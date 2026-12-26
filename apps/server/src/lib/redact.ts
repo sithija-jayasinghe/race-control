@@ -62,7 +62,8 @@ export function redactSecrets(text: string): string {
 }
 
 function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
+  // Drops half an emoji left at the cut.
+  return text.length > max ? `${text.slice(0, max).replace(/\p{Cs}$/u, '')}…` : text;
 }
 
 /** Redacts, then truncates, a free-text field. Non-strings are dropped. */

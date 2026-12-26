@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **A restart no longer lets a waiting action through.** When the server stops, for example for a deploy, every action waiting for a lead is now denied and the agent is told to try again. Before, the connection dropped and the agent carried on.
+- Rules no longer miss a long command or description that has an emoji exactly where Race Control shortens it. The hook failed there, so the action went ahead unchecked.
 
 ## [0.2.0] - 2026-12-26
 

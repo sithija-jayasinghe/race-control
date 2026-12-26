@@ -10,6 +10,7 @@ import type { AppDeps } from '../../app.ts';
 import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
 import { shellWrites } from '../../lib/shell-writes.ts';
+import { storable } from '../../lib/storable.ts';
 import { editedFiles, findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
@@ -147,6 +148,12 @@ async function checkChanges(
   };
 }
 
+/** The payload as the rest of this file can use it. Tool output can be large and is never stored, so it's left as is. */
+function cleanPayload<E extends IngestedHookEvent>(payload: HookPayload<E>): HookPayload<E> {
+  const { tool_response, ...rest } = payload as HookPayload<'PostToolUse'>;
+  return { ...storable(rest), tool_response } as HookPayload<E>;
+}
+
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
 
 export type IngestOptions = {
@@ -192,9 +199,10 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   deps: Deps,
   auth: DevTokenAuth,
   event: E,
-  payload: HookPayload<E>,
+  received: HookPayload<E>,
   options: IngestOptions = {},
 ): Promise<HookOutcome> {
+  const payload = cleanPayload(received);
   if (event === 'CwdChanged') {
     await changeFolder(deps, auth, payload, options);
     return {};

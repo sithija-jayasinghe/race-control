@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions } from '../../db/schema.ts';
 import type { RepoContext } from '../../lib/repo.ts';
+import { storable } from '../../lib/storable.ts';
 
 /** The repo a session last said it was in, if it has started. */
 export async function findSessionRepo(db: DbOrTx, teamId: string, agentSessionId: string): Promise<RepoContext | null> {
@@ -107,7 +108,9 @@ export async function insertEvent(
     createdAt: Date;
   },
 ) {
-  const [row] = await db.insert(events).values(values).returning({ id: events.id });
+  // Shortening text may have cut an emoji in half.
+  const payloadRedacted = storable(values.payloadRedacted);
+  const [row] = await db.insert(events).values({ ...values, payloadRedacted }).returning({ id: events.id });
   if (!row) throw new Error('event insert returned nothing');
   return row.id;
 }
