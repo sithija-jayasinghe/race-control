@@ -8,7 +8,7 @@ import { StatusFlag } from '@/components/status-flag';
 import { TeamRadioCard } from '@/components/team-radio-card';
 import { TimingTower } from '@/components/timing-tower';
 import { TrackMap } from '@/components/track-map';
-import { useApprovals, waitingApprovals } from '@/lib/approvals';
+import { useApprovals, waitingApprovals, type Decide } from '@/lib/approvals';
 import { activeFlags, overlapKey, useFlags } from '@/lib/flags';
 import { RADIO_SHOW_MS, radioQuote, useTeamRadio } from '@/lib/radio';
 import { useSessions, useTeamEvents } from '@/lib/sessions';
@@ -59,11 +59,13 @@ function DriverPanel({
   driver,
   events,
   teamId,
+  demo,
   onClose,
 }: {
   driver: TrackDriver;
   events: LiveEvent[];
   teamId: string;
+  demo: boolean;
   onClose: () => void;
 }) {
   const stream = events.filter((e) => e.sessionId === driver.sessionId && e.type !== 'PostToolUse').slice(-24);
@@ -89,9 +91,11 @@ function DriverPanel({
         <StatusFlag status={driver.status} />
         {driver.lastAction && <p className="mt-1.5 truncate font-mono text-xs">{driver.lastAction}</p>}
       </div>
-      <Link to={`/t/${teamId}/sessions/${driver.sessionId}`} className="text-sm text-muted-foreground hover:text-foreground">
-        Open full timeline →
-      </Link>
+      {!demo && (
+        <Link to={`/t/${teamId}/sessions/${driver.sessionId}`} className="text-sm text-muted-foreground hover:text-foreground">
+          Open full timeline →
+        </Link>
+      )}
       <ol aria-label="Live commands" className="min-h-0 flex-1 overflow-y-auto font-mono text-xs leading-relaxed text-muted-foreground">
         {stream.length === 0 && <li>Waiting for the next action…</li>}
         {stream.map((e) => (
@@ -187,7 +191,18 @@ function RadioMessage({
 }
 
 /** The oldest waiting approval, bottom left. A decided one stays a moment, so the lead sees it land. */
-export function PitLane({ approvals, teamId, canDecide }: { approvals: Approval[]; teamId: string; canDecide: boolean }) {
+export function PitLane({
+  approvals,
+  teamId,
+  canDecide,
+  demo,
+}: {
+  approvals: Approval[];
+  teamId: string;
+  canDecide: boolean;
+  /** In the public demo: answers the approval there instead of on the server. */
+  demo?: Decide;
+}) {
   const waiting = waitingApprovals(approvals);
   const current = waiting[0];
   const currentId = current?.id;
@@ -211,7 +226,12 @@ export function PitLane({ approvals, teamId, canDecide }: { approvals: Approval[
       teamId={teamId}
       canDecide={canDecide}
       moreWaiting={Math.max(0, waiting.length - 1)}
-      className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-[360px] md:right-auto md:bottom-6 md:left-[84px] md:mx-0 md:w-[340px]"
+      demo={demo}
+      className={cn(
+        'fixed inset-x-3 bottom-20 z-30 mx-auto max-w-[360px] md:right-auto md:bottom-6 md:left-[84px] md:mx-0 md:w-[340px]',
+        // The demo has no icon rail or tab bar to clear.
+        demo && 'bottom-4 md:left-4',
+      )}
     />
   );
 }
@@ -226,6 +246,7 @@ export function LiveTrack({
   approvalShown,
   teamId,
   connected,
+  demo = false,
 }: {
   model: TrackModel;
   events: LiveEvent[];
@@ -237,6 +258,8 @@ export function LiveTrack({
   teamId: string;
   /** Whether the person watching has an agent of their own. */
   connected: boolean;
+  /** In the public demo: no links to pages that need an account. */
+  demo?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string>();
   const selected = model.drivers.find((d) => d.id === selectedId);
@@ -270,7 +293,7 @@ export function LiveTrack({
         )}
       </div>
       <Banners banners={banners} />
-      {selected && <DriverPanel driver={selected} events={events} teamId={teamId} onClose={() => setSelectedId(undefined)} />}
+      {selected && <DriverPanel driver={selected} events={events} teamId={teamId} demo={demo} onClose={() => setSelectedId(undefined)} />}
       <div className="md:hidden">
         <SessionsPanel sessions={sessions.filter((s) => s.status !== 'ended')} title="On track" />
       </div>

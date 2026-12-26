@@ -90,12 +90,15 @@ export function DecideButtons({
   canDecide,
   stacked = false,
   decide: shared,
+  onceOnly = false,
 }: {
   approval: Approval;
   teamId: string;
   canDecide: boolean;
   stacked?: boolean;
   decide?: Decide;
+  /** Leaves out "Always allow this". */
+  onceOnly?: boolean;
 }) {
   const own = useDecide(teamId);
   const decide = shared ?? own;
@@ -122,7 +125,7 @@ export function DecideButtons({
         {stacked ? button('approve') : button('deny')}
         {stacked ? button('deny') : button('approve')}
       </div>
-      {alwaysAllowPattern(approval) && (
+      {!onceOnly && alwaysAllowPattern(approval) && (
         <label className={cn('mt-2 flex cursor-pointer items-center justify-center gap-2 text-xs text-muted-foreground has-checked:text-flag-green', stacked && 'py-3')}>
           <input
             type="checkbox"
@@ -150,6 +153,7 @@ export function ApprovalCard({
   teamId,
   canDecide,
   moreWaiting = 0,
+  demo,
   className,
 }: {
   approval: Approval;
@@ -157,10 +161,13 @@ export function ApprovalCard({
   canDecide: boolean;
   /** Other approvals behind this one. */
   moreWaiting?: number;
+  /** In the public demo: answers here instead of on the server, with nothing that needs an account. */
+  demo?: Decide;
   className?: string;
 }) {
   const who = approvalWho(approval);
-  const decide = useDecide(teamId);
+  const own = useDecide(teamId);
+  const decide = demo ?? own;
   const settled = approval.status !== 'pending';
   const seconds = useCountdown(approval.expiresAt);
   const total = (Date.parse(approval.expiresAt) - Date.parse(approval.requestedAt)) / 1000;
@@ -170,9 +177,13 @@ export function ApprovalCard({
       <div className="kerb" style={BLUE_KERB} aria-hidden="true" />
       <div className="p-3">
         <div className="flex items-center justify-between gap-3 text-xs">
-          <Link to={`/t/${teamId}/approvals/${approval.id}`} className="broadcast text-flag-blue hover:underline">
-            Pit lane
-          </Link>
+          {demo ? (
+            <span className="broadcast text-flag-blue">Pit lane</span>
+          ) : (
+            <Link to={`/t/${teamId}/approvals/${approval.id}`} className="broadcast text-flag-blue hover:underline">
+              Pit lane
+            </Link>
+          )}
           <span className="flex items-center gap-3">
             {moreWaiting > 0 && (
               <Link to={`/t/${teamId}/approvals`} className="text-muted-foreground hover:text-foreground">
@@ -215,7 +226,7 @@ export function ApprovalCard({
                 style={{ width: `${total > 0 ? (seconds / total) * 100 : 0}%` }}
               />
             </div>
-            <DecideButtons approval={approval} teamId={teamId} canDecide={canDecide} decide={decide} />
+            <DecideButtons approval={approval} teamId={teamId} canDecide={canDecide} decide={decide} onceOnly={demo !== undefined} />
           </>
         )}
       </div>
