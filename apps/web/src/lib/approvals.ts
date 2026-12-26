@@ -81,8 +81,12 @@ export function clock(seconds: number): string {
 
 const VERBS: Record<string, string> = { Write: 'write', Edit: 'edit', MultiEdit: 'edit', NotebookEdit: 'edit', Bash: 'run' };
 
-/** "write", "edit", "run": what the agent wants to do. */
+/**
+ * "write", "edit", "run": what the agent wants to do. "change" for a command held for its files, which may
+ * write, move or delete them.
+ */
 export function approvalVerb(approval: Approval): string {
+  if (approval.files.length > 0) return 'change';
   return approval.toolName ? (VERBS[approval.toolName] ?? approval.toolName.toLowerCase()) : 'act';
 }
 

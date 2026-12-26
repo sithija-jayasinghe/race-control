@@ -23,6 +23,29 @@ export function approvalOutcome(approval: Approval): string {
 
 export const agentName = (approval: Approval) => (approval.agent === 'codex' ? 'Codex' : 'Claude Code');
 
+/** A path that gives up its folders before the file's name when there's no room. */
+function FilePath({ path }: { path: string }) {
+  const name = path.lastIndexOf('/') + 1;
+  return (
+    <span title={path} className="flex min-w-0">
+      {name > 0 && <span className="min-w-0 truncate">{path.slice(0, name)}</span>}
+      <span className="max-w-full shrink-0 truncate">{path.slice(name)}</span>
+    </span>
+  );
+}
+
+/** On one line: the first file a command was held for, "+2 more" for the rest, or else the file or command. */
+export function ApprovalTarget({ approval, className }: { approval: Approval; className?: string }) {
+  const [file, ...others] = approval.files;
+  if (!file) return <span className={cn('block truncate font-mono text-xs', className)}>{approval.target ?? approval.summary}</span>;
+  return (
+    <span className={cn('flex gap-2 font-mono text-xs', className)}>
+      <FilePath path={file} />
+      {others.length > 0 && <span className="shrink-0">+{others.length} more</span>}
+    </span>
+  );
+}
+
 /** The live countdown, "3:59". */
 export function Countdown({ approval, className }: { approval: Approval; className?: string }) {
   const seconds = useCountdown(approval.expiresAt);
@@ -108,7 +131,8 @@ export function DecideButtons({
             onChange={(e) => setAlways(e.target.checked)}
             className="size-3.5 accent-[var(--flag-green)]"
           />
-          Always allow this
+          {/* It allows the command, not every change to the file shown above it. */}
+          {approval.files.length > 0 ? 'Always allow this command' : 'Always allow this'}
         </label>
       )}
       {decide.isError && (
@@ -161,6 +185,7 @@ export function ApprovalCard({
         <p className="mt-2 mb-1.5 text-sm">
           <span className="font-medium">{who}</span> wants to {approvalVerb(approval)}
         </p>
+        {approval.files.length > 0 && <ApprovalTarget approval={approval} className="mb-2 border-l-[3px] border-flag-blue py-0.5 pl-2.5 text-[13px]" />}
         <p title={approval.target ?? undefined} className="truncate rounded-[10px] border border-glass-line bg-black/35 px-2.5 py-2 font-mono text-xs">
           {approval.target ?? approval.summary}
         </p>

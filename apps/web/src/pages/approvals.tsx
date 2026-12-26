@@ -2,7 +2,7 @@ import type { Approval } from '@race-control/shared';
 import type { CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { AppShell } from '@/components/app-shell';
-import { agentName, AllowNote, approvalOutcome, Countdown, DecideButtons } from '@/components/approval-card';
+import { agentName, AllowNote, approvalOutcome, ApprovalTarget, Countdown, DecideButtons } from '@/components/approval-card';
 import { NotifyStrip } from '@/components/notifications';
 import { Panel } from '@/components/panel';
 import { approvalVerb, approvalWho, useApproval, useApprovals, useDecide, waitingApprovals } from '@/lib/approvals';
@@ -38,7 +38,7 @@ function WaitingRow({ approval, teamId, canDecide }: { approval: Approval; teamI
         <span className="block truncate text-sm">
           {approvalWho(approval)} · {approvalVerb(approval)}
         </span>
-        <span className="block truncate font-mono text-xs text-muted-foreground">{approval.target ?? approval.summary}</span>
+        <ApprovalTarget approval={approval} className="text-muted-foreground" />
       </Link>
       <Countdown approval={approval} className="text-xs" />
       <div className="w-full sm:w-44">
@@ -58,8 +58,11 @@ function HistoryRow({ approval, teamId, myId }: { approval: Approval; teamId: st
       >
         <span className={cn('broadcast w-10 shrink-0 text-[11px]', result.className)}>{result.label}</span>
         {/* On phones the answer drops below, so the target isn't cut short. */}
-        <span className="min-w-0 flex-1 truncate max-sm:basis-[calc(100%-3.25rem)]">
-          {approvalWho(approval)} · {approvalVerb(approval)} <span className="font-mono text-xs">{approval.target ?? approval.summary}</span>
+        <span className="flex min-w-0 flex-1 items-baseline gap-x-2 max-sm:basis-[calc(100%-3.25rem)]">
+          <span className="max-w-1/2 shrink-0 truncate">
+            {approvalWho(approval)} · {approvalVerb(approval)}
+          </span>{' '}
+          <ApprovalTarget approval={approval} className="min-w-0" />
         </span>
         <span className="shrink-0 text-xs max-sm:ml-[3.25rem]">{decidedLine(approval, myId)}</span>
       </Link>
@@ -162,14 +165,22 @@ export function ApprovalPage() {
                 <p className="text-sm">
                   <span className="font-medium">{approvalWho(data)}</span> wants to {approvalVerb(data)}
                 </p>
-                <p className="rounded-[10px] border border-glass-line bg-black/35 px-2.5 py-2 font-mono text-xs break-all">
-                  {data.target ?? data.summary}
-                </p>
+                {data.files.length > 0 && (
+                  <ul aria-label="Files" className="space-y-1 border-l-[3px] border-flag-blue py-0.5 pl-2.5 font-mono text-sm break-all">
+                    {data.files.map((file) => (
+                      <li key={file}>{file}</li>
+                    ))}
+                  </ul>
+                )}
                 <p className="text-xs text-muted-foreground">
                   Rule: {data.ruleName}
                   <br />
                   {data.repoName && `${data.repoName} · `}
                   {agentName(data)}
+                </p>
+                {/* All of it: approving lets the whole command run. */}
+                <p className="rounded-[10px] border border-glass-line bg-black/35 px-2.5 py-2 font-mono text-xs break-all whitespace-pre-wrap">
+                  {data.target ?? data.summary}
                 </p>
               </div>
               {data.status === 'pending' ? (
