@@ -38,6 +38,14 @@ describe('the commands a shell command runs', () => {
     expect(commands(command)).toEqual(expected);
   });
 
+  it('remember how they were typed', () => {
+    expect(readShell('cd a && CI=1 "npm" publish 2>&1; (npm  test)').commands).toEqual([
+      { text: 'cd a', outer: [] },
+      { text: 'npm publish', outer: ['CI=1 "npm" publish 2>&1'] },
+      { text: 'npm test', outer: ['npm  test'] },
+    ]);
+  });
+
   it('remember what they were wrapped in, but not what they were a script of', () => {
     expect(readShell('sudo env A=1 npm publish').commands.at(-1)).toEqual({ text: 'npm publish', outer: ['sudo env A=1 npm publish', 'env A=1 npm publish'] });
     expect(readShell('bash -c "npm publish"').commands.at(-1)).toEqual({ text: 'npm publish', outer: [] });
@@ -47,6 +55,12 @@ describe('the commands a shell command runs', () => {
     const start = performance.now();
     expect(commands(`${'sudo '.repeat(19_000)}npm publish`)).toContain('npm publish');
     expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it("aren't crowded out by the wrappers of earlier commands", () => {
+    const command = `${Array.from({ length: 640 }, (_, i) => `sudo true ${i};`).join('')} sudo npm publish`;
+    expect(command.length).toBeLessThan(10_000);
+    expect(commands(command)).toContain('npm publish');
   });
 
   it('are limited in number and length', () => {

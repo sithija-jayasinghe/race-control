@@ -249,6 +249,34 @@ describe('commands the shell reader finds', () => {
     expect(evaluateRules([sudo, inner], run('cd api & sudo npm test')).enforced).toBe(sudo);
   });
 
+  it.each([
+    ['npm publish --tag "beta" 2>&1', 'cd pkg && npm publish --tag "beta" 2>&1'],
+    ['CI=1 npm publish*', 'cd pkg && CI=1 npm publish --tag beta'],
+    ['CI=1 npm publish*', 'CI=1 npm publish'],
+    ['npm publish $TAG', 'npm test; npm publish $TAG'],
+    ['sudo "npm" publish', 'cd pkg && sudo "npm" publish'],
+  ])('go through when they are allowed as typed: %s', (pattern, command) => {
+    const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
+    const allow = rule({ action: 'allow', tool: 'Bash', pattern });
+    expect(evaluateRules([publish, allow], run(command)).enforced).toBe(allow);
+  });
+
+  it.each([
+    ['npm test*', 'npm test "x" & npm publish'],
+    ['npm test*', 'npm test "$(npm publish)"'],
+    ['CI=1 npm publish*', 'CI=1 npm publish && npm publish'],
+    ['bash*', 'bash -c "npm publish"'],
+    // The same command twice, only once in the way that's allowed.
+    ['CI=1 npm publish*', 'CI=1 npm publish && "npm" publish'],
+    ['CI=1 npm publish*', 'CI=1 npm publish; (npm publish)'],
+    // Text in quotes that looks like an allowed command.
+    ['CI=1 npm publish*', 'echo "a; CI=1 npm publish ; b" & "npm" publish'],
+    ['find*', 'find . -exec npm publish \\;'],
+  ])('stay held when only the command around them is allowed as typed: %s, %s', (pattern, command) => {
+    const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
+    expect(evaluateRules([publish, rule({ action: 'allow', tool: 'Bash', pattern })], run(command)).enforced).toBe(publish);
+  });
+
   it("aren't covered by an exact allow rule when an argument is unknown", () => {
     const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
     const exact = rule({ action: 'allow', tool: 'Bash', pattern: 'npm publish' });

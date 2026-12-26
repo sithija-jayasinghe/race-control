@@ -35,7 +35,10 @@ const UNKNOWN = '$?';
  */
 export type ShellCommand = {
   text: string;
-  /** The same command with what was in front of it, outermost first: `sudo npm publish` around `npm publish`. */
+  /**
+   * The same command with what was in front of it, outermost first: `sudo npm publish` around `npm publish`.
+   * Starts with how it was typed, when that's different: `npm "publish" 2>&1`.
+   */
   outer: string[];
 };
 
@@ -110,8 +113,11 @@ function readExpansion(src: string, i: number, quoted: boolean): { part: Part; n
   return { part: { kind: 'text', text: '$' }, next: i + 1 };
 }
 
-function tokenize(src: string): Token[] {
-  const tokens: Token[] = [];
+function tokenize(src: string): Array<Token & { at: number }> {
+  const tokens: Array<Token & { at: number }> = [];
+  /** Where the token being read starts. */
+  let at = 0;
+  const push = (token: Token) => tokens.push(Object.assign(token, { at }));
   /** Heredocs announced on this line; their bodies start on the next. */
   let heredocs: Array<{ token: Extract<Token, { kind: 'heredoc' }>; tag: string; tabs: boolean }> = [];
   let i = 0;
@@ -174,6 +180,7 @@ function tokenize(src: string): Token[] {
 
   while (i < src.length) {
     const c = src[i]!;
+    at = i;
     if (c === '\n') {
       i++;
       for (const { token, tag, tabs } of heredocs) {
@@ -192,7 +199,7 @@ function tokenize(src: string): Token[] {
         token.body = src.slice(from, end);
       }
       heredocs = [];
-      tokens.push({ kind: 'end' });
+      push({ kind: 'end' });
       commandStart = true;
     } else if (c === '\\' && src[i + 1] === '\n') i += 2;
     else if (SPACE.test(c)) i++;
@@ -203,13 +210,13 @@ function tokenize(src: string): Token[] {
       // Arithmetic, where `>` compares.
       i = closing(src, i + 1, '(', ')');
     } else if (c === '(' || c === ')') {
-      tokens.push({ kind: c === '(' ? 'open' : 'close' });
+      push({ kind: c === '(' ? 'open' : 'close' });
       commandStart = true;
       i++;
     } else if (c === '>' || c === '<' || (c === '&' && src[i + 1] === '>')) {
       if (src[i + 1] === '(') {
         const next = closing(src, i + 2, '(', ')');
-        tokens.push({ kind: 'word', word: [{ kind: 'script', text: src.slice(i + 2, next - 1) }] });
+        push({ kind: 'word', word: [{ kind: 'script', text: src.slice(i + 2, next - 1) }] });
         i = next;
         continue;
       }
@@ -221,12 +228,12 @@ function tokenize(src: string): Token[] {
         const tag = readWord();
         // `<<'EOF'` takes the body as it is; `<<EOF` fills in variables.
         const token: Token = { kind: 'heredoc', body: '', quoted: /['"\\]/.test(src.slice(tagStart, i)) };
-        tokens.push(token);
+        push(token);
         heredocs.push({ token, tag: tag.map((p) => (p.kind === 'text' ? p.text : '')).join(''), tabs: op === '<<-' });
-      } else if (op === '<' || op === '<<<' || op === '<&') tokens.push({ kind: 'read' });
-      else tokens.push({ kind: 'write', toFd: op === '>&' });
+      } else if (op === '<' || op === '<<<' || op === '<&') push({ kind: 'read' });
+      else push({ kind: 'write', toFd: op === '>&' });
     } else if (';&|'.includes(c)) {
-      tokens.push({ kind: 'end' });
+      push({ kind: 'end' });
       commandStart = true;
       i++;
     } else {
@@ -234,7 +241,7 @@ function tokenize(src: string): Token[] {
       const word = readWord();
       // `2>file`: the number is a file descriptor, not an argument.
       if ((src[i] === '>' || src[i] === '<') && /^\d+$/.test(src.slice(start, i))) continue;
-      tokens.push({ kind: 'word', word });
+      push({ kind: 'word', word });
       commandStart = false;
     }
   }
@@ -254,7 +261,8 @@ type State = {
 type Context = {
   files: Set<string>;
   commands: Map<string, ShellCommand>;
-  commandsText: number;
+  /** Characters of command text that can still be returned. */
+  room: { inner: number; outer: number };
   home: string;
   root: string | undefined;
   work: number;
@@ -412,21 +420,20 @@ function addFile(ctx: Context, state: State, written: string) {
 }
 
 /** Notes a command and the ones inside it. `forms` go from the outermost to the innermost. */
-function addCommand(ctx: Context, forms: string[][]) {
-  const texts = forms.map((form) => form.join(' ').slice(0, MAX_COMMAND_TEXT).trim());
-  // Long layers mustn't use up the room for the command inside them.
-  const kept = texts.slice(0, -1).join('').length > MAX_COMMAND_TEXT ? texts.slice(-1) : texts;
-  const outer: string[] = [];
-  for (const text of kept) {
-    if (!text || outer.at(-1) === text) continue;
+function addCommand(ctx: Context, forms: string[][], typed: string | null) {
+  const texts = forms
+    .map((form) => form.join(' ').slice(0, MAX_COMMAND_TEXT).trim())
+    .filter((text, i, all) => text && text !== all[i - 1]);
+  texts.forEach((text, i) => {
+    const outer = texts.slice(0, i);
+    if (typed && typed !== texts[0]) outer.unshift(typed);
     const key = [...outer, text].join('\0');
-    if (!ctx.commands.has(key)) {
-      if (ctx.commandsText + text.length > MAX_COMMANDS_TEXT) return;
-      ctx.commandsText += text.length;
-      ctx.commands.set(key, { text, outer: [...outer] });
-    }
-    outer.push(text);
-  }
+    // The command itself has its own room, so what's around commands never crowds one out.
+    const room = i === texts.length - 1 ? 'inner' : 'outer';
+    if (ctx.commands.has(key) || ctx.room[room] < text.length) return;
+    ctx.room[room] -= text.length;
+    ctx.commands.set(key, { text, outer });
+  });
 }
 
 /** `git -C api push` is `git push`: without git's own options. */
@@ -496,7 +503,13 @@ function assign(ctx: Context, state: State, word: Word, depth: number): boolean 
   return true;
 }
 
-type Command = { words: Word[]; writes: Array<{ word: Word; toFd: boolean }>; heredoc: Heredoc | null };
+type Command = {
+  words: Word[];
+  writes: Array<{ word: Word; toFd: boolean }>;
+  heredoc: Heredoc | null;
+  /** This command alone, exactly as it was typed. */
+  typed: string;
+};
 type Heredoc = { body: string; quoted: boolean };
 
 function runCommand(ctx: Context, state: State, command: Command, depth: number) {
@@ -541,7 +554,7 @@ function runCommand(ctx: Context, state: State, command: Command, depth: number)
   if (!expanded[0]) return;
   // An argument that can't be known still holds its place, as an empty one that names no file.
   const shown = expanded.flatMap((v) => v ?? [UNKNOWN]);
-  runArgs(ctx, state, expanded.flatMap((v) => v ?? ['']), { folder: expanded[1] === null, heredoc: command.heredoc, depth, shown });
+  runArgs(ctx, state, expanded.flatMap((v) => v ?? ['']), { folder: expanded[1] === null, heredoc: command.heredoc, depth, shown, typed: command.typed });
 }
 
 /** An inline Python script: `python3 -c '…'`, or `python3 -` with a heredoc. */
@@ -578,7 +591,7 @@ function runArgs(
   state: State,
   argv: string[],
   /** `shown` is `argv` with unknown arguments marked, for command rules. */
-  options: { folder: boolean; heredoc: Heredoc | null; depth: number; shown: string[] },
+  options: { folder: boolean; heredoc: Heredoc | null; depth: number; shown: string[]; typed: string | null },
 ): void {
   let rest = argv;
   let name = posix.basename(rest[0] ?? '');
@@ -601,7 +614,7 @@ function runArgs(
   const args = rest.slice(1);
   if (name === 'git') forms.push(plainGit(forms.at(-1)!.slice(1)));
   spend(ctx, argv.length);
-  addCommand(ctx, forms);
+  addCommand(ctx, forms, options.typed);
   const add = (paths: string[], from = state) => paths.forEach((path) => addFile(ctx, from, path));
 
   if (SHELLS.has(name)) {
@@ -696,7 +709,7 @@ function runArgs(
       spend(ctx, folders.length * inner.length);
       for (const folder of folders) {
         const command = inner.map((arg) => arg.replaceAll('{}', () => folder));
-        runArgs(ctx, state, command, { ...options, folder: false, heredoc: null, shown: command });
+        runArgs(ctx, state, command, { ...options, folder: false, heredoc: null, shown: command, typed: null });
       }
       return;
     }
@@ -707,15 +720,20 @@ function runScript(ctx: Context, state: State, script: string, depth: number) {
   if (depth > MAX_DEPTH) return;
   spend(ctx, script.length);
   const saved: State[] = [];
-  let command: Command = { words: [], writes: [], heredoc: null };
+  const empty = (): Command => ({ words: [], writes: [], heredoc: null, typed: '' });
+  let command = empty();
+  let from: number | null = null;
   let redirect: 'read' | { toFd: boolean } | null = null;
-  const finish = () => {
+  const finish = (to: number) => {
+    command.typed = script.slice(from ?? to, to).trim();
     if (command.words.length > 0 || command.writes.length > 0) runCommand(ctx, state, command, depth);
-    command = { words: [], writes: [], heredoc: null };
+    command = empty();
+    from = null;
     redirect = null;
   };
 
   for (const token of tokenize(script)) {
+    if (token.kind !== 'end' && token.kind !== 'open' && token.kind !== 'close') from ??= token.at;
     if (token.kind === 'word') {
       if (redirect === null) command.words.push(token.word);
       else if (redirect !== 'read') command.writes.push({ word: token.word, toFd: redirect.toFd });
@@ -724,13 +742,13 @@ function runScript(ctx: Context, state: State, script: string, depth: number) {
     else if (token.kind === 'read') redirect = 'read';
     else if (token.kind === 'heredoc') command.heredoc = token;
     else {
-      finish();
+      finish(token.at);
       // A subshell's `cd` and variables end with it.
       if (token.kind === 'open') saved.push(copyState(ctx, state));
       else if (token.kind === 'close') state = saved.pop() ?? state;
     }
   }
-  finish();
+  finish(script.length);
 }
 
 type ReadOptions = { cwd?: string; root?: string | null };
@@ -744,7 +762,7 @@ export function readShell(command: string, options: ReadOptions = {}): { writes:
   const { cwd } = options;
   const home = /^(?:(?:\/[a-z])?\/Users|\/home)\/[^/]+/i.exec(cwd ?? '')?.[0] ?? '~';
   const root = options.root?.replace(/^~(?=\/|$)/, () => home) ?? cwd;
-  const ctx: Context = { files: new Set(), commands: new Map(), commandsText: 0, home, root, work: 0 };
+  const ctx: Context = { files: new Set(), commands: new Map(), room: { inner: MAX_COMMANDS_TEXT, outer: MAX_COMMANDS_TEXT }, home, root, work: 0 };
   try {
     runScript(ctx, { cwd: cwd ?? '.', previous: null, vars: new Map() }, command.slice(0, MAX_LENGTH), 0);
   } catch {
