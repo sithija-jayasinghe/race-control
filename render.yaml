@@ -1,6 +1,6 @@
 # Render Blueprint: one free web service in Singapore that is the whole site (ADR 0003). The database
 # is Neon's free Postgres, not Render's (Render's free one is deleted after 30 days).
-# Set up: Render dashboard > New > Blueprint > this repo. See "Deploy" in the README.
+# Set up: Render dashboard > New > Blueprint > this repo. See docs/DEPLOY.md.
 services:
   - type: web
     name: race-control
