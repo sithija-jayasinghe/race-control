@@ -41,6 +41,7 @@ Sign in, create a token in **Settings**, add its `export RACE_CONTROL_TOKEN=…`
 | `pnpm --filter @race-control/server db:generate` | Create a new SQL migration after changing `apps/server/src/db/schema.ts` |
 | `pnpm --filter @race-control/server db:migrate` | Apply migrations to the Postgres in `DATABASE_URL` (Neon, Postgres.app or Docker) |
 | `pnpm simulate --viewer you@example.com` | With `pnpm dev` running: five demo drivers race through the real hook endpoint in a "Demo team" you can watch. Add `--loop` to keep going, `--speed 4` to play faster |
+| `pnpm record:demo` | Record the race for the public demo (`/demo`) again, after changing the simulator, the rules or the live messages |
 | `pnpm push:keys` | Print a new key pair for approval notifications |
 | `pnpm simulate --reset` | Delete the Demo team, its sessions and the demo users |
 

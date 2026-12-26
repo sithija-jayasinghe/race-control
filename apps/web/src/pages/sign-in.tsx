@@ -1,6 +1,7 @@
 import { emailSchema, SIGN_IN_ERRORS, type SignInError, type SignInProvider } from '@race-control/shared';
+import { Play } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { FullScreen } from '@/components/full-screen';
 import { StartLights } from '@/components/start-lights';
 import { ApiError } from '@/lib/api';
@@ -212,6 +213,13 @@ export function SignInPage() {
         </button>
         <ProviderButtons />
       </form>
+      <Link
+        to="/demo"
+        className="mt-5 flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <Play className="size-3 fill-f1 text-f1" aria-hidden="true" />
+        <span className="underline underline-offset-4">Watch a demo race</span>
+      </Link>
     </FullScreen>
   );
 }

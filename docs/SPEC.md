@@ -210,6 +210,8 @@ Starter rules seeded for every new team, in shadow mode (file edits means `Edit|
 
 The simulator's Demo team enforces the `.env` and migration rules, so its race shows a blocked edit and a migration waiting for a lead.
 
+**Public demo:** `/demo` plays a recording of that race on the real Pit wall, over and over. The recording is the live messages the server sent while the simulator ran, once with the migration approved and once denied, so each visitor can answer it. It runs entirely in the browser: no account, no requests to the API and no public way into any team's data, which a shared demo team on the server would have needed. A server test records the race again and fails if the saved copy is out of date; `pnpm record:demo` updates it.
+
 ## 6. Privacy and security
 
 - **Redact before storing.** Two layers (`apps/server/src/lib/redact.ts`):
@@ -311,7 +313,7 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 - Not covered: how other people find the setup, the alerts and being watched. The write-up says so
 
 **Week 6 — Launch**
-- A public demo team with simulator data (the site itself went live in Week 5), README with a GIF, architecture diagram and the honest limitations
+- A public demo at `/demo` (the site itself went live in Week 5): the simulator's race, replayed in the visitor's browser, with no sign-in. README with a GIF, architecture diagram and the honest limitations
 - Write-up: "I put my own AI agents under race control for a week"
 - Invite people to try it, and learn from the first real teams
 

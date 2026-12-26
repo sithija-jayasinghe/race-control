@@ -112,6 +112,7 @@ function SignInRoute() {
 
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInRoute /> },
+  { path: '/demo', ...page(() => import('@/pages/demo'), 'DemoPage') },
   { path: '/auth/verify', ...page(() => import('@/pages/verify'), 'VerifyPage') },
   { path: '/invite', ...page(() => import('@/pages/invite'), 'InvitePage') },
   {
