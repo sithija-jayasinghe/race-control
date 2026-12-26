@@ -2,7 +2,7 @@ import type { MyTeam } from '@race-control/shared';
 import { Check, ChevronDown, Gauge, Hand, History, Plus, Settings2, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { FLAGS, type FlagStatus } from '@/components/status-flag';
+import { StatusCounts, type Counts } from '@/components/status-counts';
 import { AccountMenu } from '@/components/theme-menu';
 import { TrackScene } from '@/components/track-scene';
 import {
@@ -27,8 +27,6 @@ const navItems: Array<{ key: NavKey; label: string; icon: LucideIcon; path: stri
   { key: 'settings', label: 'Settings', icon: Settings2, path: '/settings' },
 ];
 
-const COUNTED: FlagStatus[] = ['working', 'yellow', 'waiting', 'blocked'];
-
 type AppShellProps = {
   /** The team being viewed. */
   team: MyTeam;
@@ -36,7 +34,7 @@ type AppShellProps = {
   teams: MyTeam[];
   active: NavKey;
   /** How many agents have each status, for the counters in the top bar. */
-  counts?: Partial<Record<FlagStatus, number>>;
+  counts?: Counts;
   /** Extra items on the right of the top bar, e.g. the live clock. */
   actions?: ReactNode;
   /** The signed-in person's email, for the account menu. */
@@ -123,17 +121,7 @@ export function AppShell({ team, teams, active, counts, actions, userEmail, scen
           <TeamSwitcher team={team} teams={teams} />
         </div>
 
-        {counts && (
-          <div aria-label="Agents by status" className="glass hidden items-center gap-3.5 rounded-full px-3.5 py-2 lg:flex">
-            {COUNTED.map((status) => (
-              <span key={status} className="flex items-center gap-1.5 text-[13px]" style={{ color: FLAGS[status].color }}>
-                <span aria-hidden="true" className="size-[7px] rounded-full bg-current shadow-[0_0_10px_currentColor]" />
-                <span className="font-medium text-foreground tabular-nums">{counts[status] ?? 0}</span>
-                <span className="sr-only">{FLAGS[status].label}</span>
-              </span>
-            ))}
-          </div>
-        )}
+        {counts && <StatusCounts counts={counts} className="hidden lg:flex" />}
 
         <div className="flex shrink-0 items-center gap-2">
           {actions}
