@@ -5,10 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+Approvals now reach your phone as notifications, and file rules also cover files changed from the shell.
+
+**When you update:** notifications stay off until the server has `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (`pnpm push:keys` makes them). File rules that are already live will block and hold more than before.
+
 ### Added
-- **Notifications for approvals:** leads can have their phone or browser tell them when an agent is waiting, even with Race Control closed. Turn it on in Settings or on the Approvals page, on each device. On an iPhone, add Race Control to the Home Screen first. Whoever runs the server has to set two new variables, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (`pnpm push:keys` makes them).
+- **Notifications for approvals:** leads can have their phone or browser tell them when an agent is waiting, even with Race Control closed. Turn it on in Settings or on the Approvals page, on each device. On an iPhone, add Race Control to the Home Screen first.
 - **File rules cover shell commands:** a command that writes, moves or deletes a protected file (`echo … > .env`, `sed -i`, `rm`) is now blocked or held like an edit. Before, an agent could get past a file rule by using the shell. Existing rules cover this without changes.
-- **File rules read inline Python:** `python3 - <<EOF` and `python3 -c` scripts are read for the files they write, delete or move, and blocked or held like an edit. Agents often edit files this way, so rules that are already live will catch more.
+- **File rules read inline Python:** `python3 - <<EOF` and `python3 -c` scripts are read for the files they write, delete or move, and blocked or held like an edit. Agents often edit files this way.
 - **Track limits:** when a command changes a protected file in a way Race Control couldn't see coming, such as running a script file, the Pit wall and the timeline say so. The change has already happened by then. It needs Claude Code to report which files the command changed (2.1.269 or later), which it doesn't always do.
 - Yellow flags and Team Radio count files edited from the shell, except in `node_modules`, `dist` and `coverage`.
 - An app icon, so Race Control can go on a phone's Home Screen.
@@ -16,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - After creating a token, the main copy button now copies the whole `export` line. The token alone is under "Just the token".
 - Signing in over an existing login now ends the old one, instead of leaving it valid for up to 30 days.
+
+### Known limits
+- File rules can't see inside script files (`python fix.py`), inline scripts in other languages (`node -e`) or tools that generate files. Track limits reports some of these afterwards.
 
 ## [0.1.0] - 2026-12-24
 
@@ -55,5 +64,6 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sithija-jayasinghe/race-control/releases/tag/v0.1.0
