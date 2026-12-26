@@ -12,6 +12,8 @@
 
 <sub>The Pit wall, with five made-up drivers from the simulator.</sub>
 
+**[Watch the demo race](https://race-control.onrender.com/demo)** in your browser, no sign-in needed.
+
 </div>
 
 ## Why

@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **A public demo:** `/demo` plays a recorded race on the real Pit wall, with no sign-in. Visitors see a yellow flag, a stopped `.env` edit and a Team Radio message, and can approve or deny a migration themselves. It runs in the browser and never touches a team's data. The sign-in page links to it.
+
+### Changed
+- "Watch a demo race" on an empty Pit wall opens the same demo, instead of a still picture with sample drivers.
+
 ## [0.3.0] - 2026-12-26
 
 Command rules now catch commands hidden behind others, such as `sudo npm publish`, and a restart no longer lets a waiting action through.
