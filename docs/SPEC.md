@@ -168,7 +168,7 @@ Evaluation in the `PreToolUse` handler:
 - Bash: the command is split at `&&`, `||`, `;`, `|` and new lines, and each part must match as a whole. `*` matches anything. Rules are also checked against the commands the shell reader finds (see **Commands inside commands** below). `npm publish*` matches `pnpm build && npm publish --access public`, but not `echo "npm publish"`.
 - Everything else is literal. Tool names are case-sensitive.
 
-**Commands inside commands:** the reader that finds the files a command writes also finds the commands it runs, so `npm publish*` covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)`, `/usr/local/bin/npm publish` and `npm  "publish"`, and `git push*` covers `git -C api push`. The command as typed is always checked too. An allow rule for the outer command (`sudo npm publish*`) lets the inner one through, never the other way round, and never a different command in the chain. What the reader works out can hold secrets, so it's matched in memory and never stored, logged or shown. Not covered: commands sent elsewhere (`ssh host '…'`, `docker exec`), arguments `xargs` reads from its input, script files, and the same thing written with other options (`rm -fr /`).
+**Commands inside commands:** the reader that finds the files a command writes also finds the commands it runs, so `npm publish*` covers `sudo npm publish`, `NPM_TOKEN=x npm publish`, `npm run build & npm publish`, `bash -c "npm publish"`, `$(npm publish)`, `/usr/local/bin/npm publish` and `npm  "publish"`, and `git push*` covers `git -C api push`. The command as typed is always checked too. An allow rule for the outer command (`sudo npm publish*`) lets the inner one through, never the other way round, and never a different command in the chain. What the reader works out can hold secrets, so it's matched in memory and never stored, logged or shown. Not covered: commands sent elsewhere (`ssh host '…'`, `docker exec`), arguments `xargs` reads from its input, script files, and the same thing written with other options (a rule for `npm publish*` doesn't cover `npm --tag x publish`).
 
 **Shell commands:** a file rule on any edit tool (or `*`) also covers files written from Bash, so an agent can't get past it with `echo x > .env`.
 
@@ -203,10 +203,10 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 
 Starter rules seeded for every new team, in shadow mode (file edits means `Edit|MultiEdit|Write|NotebookEdit`):
 - Block file edits on `**/.env*`
-- Block `Bash` matching `rm -rf /`
-- Block `Bash` matching `git push*-f*main*`, `git push*main* --force*` and `git push*main* -f*` (force push to main, with the flag before or after the branch)
+- Block `Bash` matching `rm -* /`, `rm -* /?` and `rm -* / *` (deleting `/` with any options, `rm -rf /*`, and `/` followed by anything else). `?` stands for the star in `/*`, since a `*` in a pattern would match every full path
+- Block `Bash` matching `git push*-f*main*`, `git push*main* --force*`, `git push*main* -f*` and `git push* +*main` (force push to main, with the flag before or after the branch, or `+main`)
 - Approve file edits on `**/migrations/**`
-- Approve `Bash` matching `npm publish*`
+- Approve `Bash` matching `npm publish*` and `pnpm publish*`
 
 The simulator's Demo team enforces the `.env` and migration rules, so its race shows a blocked edit and a migration waiting for a lead.
 

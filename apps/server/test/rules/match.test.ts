@@ -120,6 +120,11 @@ describe('ruleMatches', () => {
     ['git push origin main --force-with-lease', true],
     ['git push origin main -f', true],
     ['git push -u origin main -f', true],
+    ['git push origin +main', true],
+    ['git push origin +HEAD:main', true],
+    ['git push -u origin +refs/heads/main', true],
+    ['git push origin +main-fix', false],
+    ['git push origin +feature', false],
     ['git push origin main', false],
     ['git push origin main --follow-tags', false],
     ['git push origin main --no-verify', false],
@@ -128,6 +133,40 @@ describe('ruleMatches', () => {
   ])('force pushes to main: %s is caught: %s', (command, caught) => {
     const rules = STARTER_RULES.filter((r) => r.name.startsWith('No force push')).map((r) => rule({ ...r }));
     expect(rules.some((r) => ruleMatches(r, bash(command)))).toBe(caught);
+  });
+
+  it.each([
+    ['rm -rf /', true],
+    ['rm -fr /', true],
+    ['rm -r -f /', true],
+    ['rm -Rf /', true],
+    ['rm --recursive --force /', true],
+    ['rm -rf --no-preserve-root /', true],
+    ['rm -rf / --no-preserve-root', true],
+    ['rm -rf / tmp/x', true],
+    ['rm -rf /*', true],
+    ['sudo rm -fr /*', true],
+    ['rm -rf /tmp/x', false],
+    ['rm -rf /tmp/a /tmp/b', false],
+    ['rm -rf /tmp/*', false],
+    ['rm -rf dist/*', false],
+    ['rm -rf ./', false],
+    ['rm -f a.txt /tmp/', false],
+    ['echo "rm -rf /"', false],
+  ])('deleting everything: %s is caught: %s', (command, caught) => {
+    const rules = STARTER_RULES.filter((r) => r.pattern.startsWith('rm ')).map((r) => rule({ ...r }));
+    expect(rules.some((r) => ruleMatches(r, { ...bash(command), ...readShell(command) }))).toBe(caught);
+  });
+
+  it.each([
+    ['npm publish --tag beta', true],
+    ['pnpm publish', true],
+    ['sudo pnpm publish --access public', true],
+    ['pnpm run publish-docs', false],
+    ['echo "pnpm publish"', false],
+  ])('publishing: %s is held: %s', (command, held) => {
+    const rules = STARTER_RULES.map((r) => rule({ ...r }));
+    expect(evaluateRules(rules, { ...bash(command), ...readShell(command) }).enforced?.action).toBe(held ? 'approve' : undefined);
   });
 
   it('catches what each starter rule is for, and not its near misses', () => {
