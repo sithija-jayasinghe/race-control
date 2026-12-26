@@ -1,3 +1,4 @@
+import { LIVE_REMOVED_CODE } from '@race-control/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -67,6 +68,22 @@ describe('live channel', () => {
     expect(await screen.findByText('Reconnecting')).toBeInTheDocument();
     expect(screen.getByText('updates every 10 s')).toBeInTheDocument();
     await waitFor(() => expect(FakeWebSocket.instances.length).toBe(2), { timeout: 2000 });
+  });
+
+  it('closes the team and stops reconnecting when you are removed from it', async () => {
+    const server = fakeServer({ signedIn: true });
+    const { queryClient } = openPitWall();
+    const socket = await connectedSocket();
+    await waitFor(() => expect(queryClient.getQueryData(sessionsKey(TEAM.id))).toBeDefined());
+
+    const opened = FakeWebSocket.instances.length;
+    server.state.teams = [];
+    act(() => socket.close(LIVE_REMOVED_CODE));
+
+    expect(await screen.findByRole('heading', { name: 'Off track' })).toBeInTheDocument();
+    await waitFor(() => expect(queryClient.getQueryData(sessionsKey(TEAM.id))).toBeUndefined());
+    await new Promise((r) => setTimeout(r, 1200)); // a reconnect would come after 1 s
+    expect(FakeWebSocket.instances).toHaveLength(opened);
   });
 
   it('closes the connection when you leave the team', async () => {

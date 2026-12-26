@@ -1,9 +1,9 @@
-import type { LiveMessage } from '@race-control/shared';
+import { LIVE_REMOVED_CODE, type LiveMessage, type Member } from '@race-control/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type WebSocket from 'ws';
 import { TeamBus } from '../../src/lib/team-bus.ts';
 import { SESSION_COOKIE } from '../../src/plugins/auth.ts';
-import { TEST_WEB_URL, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
+import { TEST_WEB_URL, addMember, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
 
 let t: TestApp;
 let lead: SignedInUser;
@@ -51,6 +51,24 @@ const until = async (check: () => boolean) => {
 };
 
 describe('team live channel', () => {
+  it('closes for a member who is removed, and only for them', async () => {
+    const dev = await signInAs(t, 'dev@example.test');
+    await addMember(lead, teamId, dev, 'developer');
+    const theirs = await connect(dev, teamId);
+    const mine = await connect(lead, teamId);
+    const closed = new Promise<number>((resolve) => theirs.socket.on('close', resolve));
+
+    const members = (await lead.request('GET', `/teams/${teamId}/members`)).json<Member[]>();
+    await lead.request('DELETE', `/teams/${teamId}/members/${members.find((m) => m.email === 'dev@example.test')!.userId}`);
+    await hook(token, 'PreToolUse', { tool_name: 'Edit', tool_input: { file_path: '/Users/nimal/code/api/src/private.ts' } });
+
+    expect(await closed).toBe(LIVE_REMOVED_CODE);
+    await until(() => mine.messages.some((m) => m.type === 'event'));
+    expect(JSON.stringify(mine.messages)).toContain('private.ts');
+    expect(JSON.stringify(theirs.messages)).not.toContain('private.ts');
+    expect(t.bus.listenerCount(teamId)).toBe(1);
+  });
+
   it('says hello, then pushes each session update and event as it happens', async () => {
     const { messages } = await connect(lead, teamId);
     await until(() => messages.length >= 1);

@@ -309,7 +309,7 @@ export function renderApp(path: string) {
       </QueryClientProvider>
     </StrictMode>,
   );
-  return { ...view, router };
+  return { ...view, router, queryClient };
 }
 
 /** An agent session as the server lists it. */

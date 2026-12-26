@@ -1,4 +1,5 @@
 import {
+  LIVE_REMOVED_CODE,
   liveMessageSchema,
   type AgentSession,
   type LiveEvent,
@@ -9,6 +10,7 @@ import {
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { approvalsKey, storeApproval } from '@/lib/approvals';
+import { meQueryKey } from '@/lib/auth';
 import { flagsKey, upsertFlag } from '@/lib/flags';
 import { addRadio, radioKey } from '@/lib/radio';
 import { sessionsKey } from '@/lib/sessions';
@@ -89,9 +91,16 @@ export function useLiveTeam(teamId: string): LiveStatus {
         const parsed = liveMessageSchema.safeParse(data);
         if (parsed.success) applyLiveMessage(queryClient, teamId, parsed.data);
       };
-      socket.onclose = () => {
+      socket.onclose = (event: CloseEvent) => {
         if (stopped) return;
         setStatus('offline');
+        // Removed from the team: load the user's teams again, which closes its pages, and forget what it showed.
+        if (event.code === LIVE_REMOVED_CODE) {
+          void queryClient
+            .invalidateQueries({ queryKey: meQueryKey })
+            .then(() => queryClient.removeQueries({ queryKey: ['teams', teamId] }));
+          return;
+        }
         retryTimer = setTimeout(connect, Math.min(MAX_RETRY_MS, 1000 * 2 ** attempt++));
       };
     };
