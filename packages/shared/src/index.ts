@@ -3,6 +3,7 @@ export * from './auth.ts';
 export * from './demo.ts';
 export * from './enums.ts';
 export * from './hooks.ts';
+export * from './mcp.ts';
 export * from './push.ts';
 export * from './rules.ts';
 export * from './sessions.ts';

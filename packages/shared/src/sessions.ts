@@ -24,6 +24,8 @@ export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const hookSetupSchema = z.object({
   /** Where agents send hooks, e.g. `https://racecontrol.example/hooks`. */
   hooksUrl: z.url(),
+  /** Where agents ask about their team over MCP, e.g. `https://racecontrol.example/mcp`. */
+  mcpUrl: z.url(),
 });
 export type HookSetup = z.infer<typeof hookSetupSchema>;
 
