@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
 import { RULE_CACHE_MS } from '../../src/modules/rules/cache.ts';
 import { addMember, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
+import { stopEnvFiles } from '../helpers/rules.ts';
 
 let t: TestApp;
 let lead: SignedInUser;
@@ -50,6 +51,7 @@ beforeEach(async () => {
   lead = await signInAs(t, 'lead@example.test');
   teamId = await createTeamAs(lead, 'BuildFlow');
   token = await tokenFor(lead);
+  await stopEnvFiles(t);
 });
 
 afterEach(async () => {
@@ -58,7 +60,8 @@ afterEach(async () => {
 
 describe('starter rules', () => {
   it('are added to every new team, in shadow mode', async () => {
-    const rules = await t.db.select().from(schema.rules).where(eq(schema.rules.teamId, teamId)).orderBy(schema.rules.createdAt);
+    const newTeam = await createTeamAs(lead, 'New');
+    const rules = await t.db.select().from(schema.rules).where(eq(schema.rules.teamId, newTeam)).orderBy(schema.rules.createdAt);
 
     expect(rules.map((r) => [r.name, r.mode, r.enabled])).toEqual(STARTER_RULES.map((r) => [r.name, 'shadow', true]));
   });
@@ -143,6 +146,7 @@ describe('rules on PreToolUse', () => {
   it("never applies another team's rules", async () => {
     const outsider = await signInAs(t, 'outsider@example.test');
     const otherTeam = await createTeamAs(outsider, 'Other');
+    await stopEnvFiles(t);
     await setRule('Never touch .env files', { mode: 'enforce' }, otherTeam);
 
     expect((await editFile('.env')).body).toBe('');

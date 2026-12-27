@@ -192,7 +192,7 @@ function Verdict({ result, rules }: { result: RuleTestResult | undefined; rules:
       )}
       {result.decision === 'ask' && (
         <>
-          <span className="text-flag-blue">● Pit lane</span>: {name(result.ruleId)} needs a lead
+          <span className="text-flag-blue">● Pit lane</span>: held by {name(result.ruleId)}
         </>
       )}
       {result.decision === 'allow' && (

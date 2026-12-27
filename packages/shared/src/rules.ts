@@ -27,7 +27,9 @@ const FILE_EDITS = 'Edit|MultiEdit|Write|NotebookEdit';
 
 /** Seeded for every new team, in shadow mode, so a lead sees what they'd catch before turning them on. */
 export const STARTER_RULES: StarterRule[] = [
-  { name: 'Never touch .env files', tool: FILE_EDITS, pattern: '**/.env*', action: 'block' },
+  { name: 'Env files need a lead', tool: FILE_EDITS, pattern: '**/.env*', action: 'approve' },
+  // `.env.example`, `.env.production.example`: they hold no secrets, and agents change them often.
+  { name: 'Example env files are fine', tool: FILE_EDITS, pattern: '**/.env*.example', action: 'allow' },
   // Any options, in any order: `rm -fr /`, `rm -r -f /`.
   { name: 'No rm -rf /', tool: 'Bash', pattern: 'rm -* /', action: 'block' },
   // `rm -rf /*`. A `*` here would match every full path, so `?` stands for the star.

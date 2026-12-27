@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- New teams start with "Env files need a lead" and "Example env files are fine" instead of "Never touch .env files", so agents can edit `.env.example` freely and a real `.env` waits for a lead. Both start in shadow; turn both on together. Existing teams keep their rules.
+
+### Fixed
+- The Rules page's test box no longer says "needs a lead" twice.
+
 ## [0.4.2] - 2026-12-27
 
 Notes and commit messages no longer set off command rules.

@@ -6,6 +6,7 @@ import { hideHome } from '../../src/lib/redact.ts';
 import { shellWrites } from '../../src/lib/shell-writes.ts';
 import { agentPath, toPosixPath } from '../../src/lib/windows-paths.ts';
 import { addMember, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
+import { stopEnvFiles } from '../helpers/rules.ts';
 
 // The paths Claude Code sends on Windows, git's `C:/…` in the session hook, and Git Bash's `/c/…`.
 const CWD = 'C:\\Users\\nimal\\code\\api';
@@ -35,6 +36,7 @@ beforeEach(async () => {
   const tokenFor = async (user: SignedInUser) => (await user.request('POST', `/teams/${teamId}/tokens`, { label: 'laptop' })).json<{ token: string }>().token;
   windows = await tokenFor(lead);
   mac = await tokenFor(dev);
+  await stopEnvFiles(t);
   await t.db.update(schema.rules).set({ mode: 'enforce' }).where(eq(schema.rules.teamId, teamId));
 });
 
