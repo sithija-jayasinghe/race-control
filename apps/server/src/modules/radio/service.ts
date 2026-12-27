@@ -38,6 +38,7 @@ export function agentName(agent: Driver['agent']): string {
 export function ago(fromIso: string, now: Date): string {
   const minutes = Math.floor((now.getTime() - Date.parse(fromIso)) / 60_000);
   if (minutes < 1) return 'less than a minute ago';
+  if (minutes >= 120) return `${Math.floor(minutes / 60)} hours ago`;
   return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
 }
 
