@@ -18,10 +18,11 @@ describe('cleanNoteText', () => {
     ['hid\u200Bden \u202Etext\u{E0041}\u{E0101}', 'hidden text'],
     ['use Array<string> & `x`', 'use Array<string> & `x`'],
     [' \u200B\n ', ''],
+    ['ශ්\u200Dරී ලංකා 👩\u200D💻', 'ශ්\u200Dරී ලංකා 👩\u200D💻'],
   ])('%j', (text, expected) => expect(cleanNoteText(text)).toBe(expected));
 
-  it("finds a secret with an unseen character in it", () => {
-    expect(cleanNoteText(`${key.slice(0, 9)}\u200B${key.slice(9)}`)).toBe('[REDACTED]');
+  it.each(['\u200B', '\u200D', '\u200B\u200D', '\uFE0F', '\u{E0101}'])('finds a secret with %j in it', (unseen) => {
+    expect(cleanNoteText(`${key.slice(0, 9)}${unseen}${key.slice(9)}`)).toBe('[REDACTED]');
   });
 });
 
@@ -188,6 +189,13 @@ describe('notes', () => {
     expect((await tool(nimalToken, 'read_notes')).text).toBe('No notes about `api`.');
     await post(kasunToken, 'a new day');
     expect(await t.db.select().from(notes)).toHaveLength(1);
+  });
+
+  it("say so when nobody has worked in the repo, in case its name is wrong", async () => {
+    const session = { session_id: 's1', cwd: '/tmp/known', hook_event_name: 'SessionStart', source: 'startup' };
+    await t.app.inject({ method: 'POST', url: '/hooks/SessionStart', headers: { authorization: `Bearer ${nimalToken}` }, payload: session });
+    expect((await tool(kasunToken, 'post_note', { text: 'x', repo: 'known' })).text).not.toContain('check');
+    expect((await tool(kasunToken, 'post_note', { text: 'x', repo: 'knwon' })).text).toContain('check that `repo` is right');
   });
 
   it('refuse text that is empty or too long, and paths outside the repo', async () => {

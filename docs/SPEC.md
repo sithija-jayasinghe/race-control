@@ -387,7 +387,7 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 - **Paths** are relative to the repo's top folder. An absolute path works when it's inside a folder the developer's agents have used for that repo.
 - **Notes** follow the untrusted-text rules in section 6 and are never pushed into another agent. `who_is_working_on` says how many there are, not what they say.
   - Up to 500 characters, kept for 24 hours, at most 20 at a time for each developer.
-  - Before saving: secrets and home folders are redacted, everything goes on one line, and characters nobody can see are removed. Agents get the text quoted as a JSON string, so a note can't pass as Race Control's own words.
+  - Before saving: secrets and home folders are redacted, everything goes on one line, and characters nobody can see are removed (joiners that Sinhala and other scripts spell with stay). Agents get the text quoted as a JSON string, so a note can't pass as Race Control's own words.
   - Leads can delete any note and turn notes off for the team (on by default). Developers can delete their own. Turning notes off hides them; they still expire.
   - The kind of agent comes from the name its MCP client gives, so it's a label, not proof.
 - **Agents ask only when told to**, so the Connect panel has a line for `CLAUDE.md` or `AGENTS.md`.

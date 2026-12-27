@@ -14,13 +14,20 @@ export const NOTE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 export const MAX_NOTES_PER_PERSON = 20;
 
 /**
+ * Characters nobody can see. Joiners stay after a letter, mark or emoji outside ASCII: Sinhala and other
+ * scripts spell with them, and secrets are ASCII.
+ */
+const UNSEEN =
+  /(?![\u200C\u200D])\p{Cf}|(?<!(?![\0-\x7F])[\p{L}\p{M}\p{Extended_Pictographic}])[\u200C\u200D]|(?<=[\0-\x7F])[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu;
+
+/**
  * What may be stored of an agent's note: no secrets, no usernames in paths, on one line, and without
  * characters nobody can see (control, direction and tag characters), which could hide text from a lead.
  */
 export function cleanNoteText(text: string): string {
   // Unseen characters go first, or one inside a secret would hide it from redaction. Line breaks go after:
   // a private key spans lines.
-  const seen = text.replace(/[\p{Cf}\u{E0100}-\u{E01EF}]/gu, '');
+  const seen = text.replace(UNSEEN, '');
   const clean = hideHomes(redactSecrets(seen))
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
     .replace(/ +/g, ' ')
