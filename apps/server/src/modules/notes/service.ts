@@ -3,6 +3,8 @@ import type { AppDeps } from '../../app.ts';
 import { hideHomes, redactSecrets } from '../../lib/redact.ts';
 import { repoNameFromKey } from '../../lib/repo.ts';
 import { storable } from '../../lib/storable.ts';
+import { listClaims } from '../claims/repo.ts';
+import { serializeClaim } from '../claims/service.ts';
 import * as repo from './repo.ts';
 import type { NoteRow } from './repo.ts';
 
@@ -46,8 +48,10 @@ export function serializeNote({ repoKey, ...row }: NoteRow): Note {
 }
 
 export async function getTeamNotes(deps: Deps, teamId: string): Promise<TeamNotes> {
-  if (!(await repo.notesEnabled(deps.db, teamId))) return { enabled: false, notes: [] };
-  return { enabled: true, notes: (await repo.listNotes(deps.db, teamId, deps.now())).map(serializeNote) };
+  if (!(await repo.notesEnabled(deps.db, teamId))) return { enabled: false, notes: [], claims: [] };
+  const now = deps.now();
+  const [notes, claims] = await Promise.all([repo.listNotes(deps.db, teamId, now), listClaims(deps.db, teamId, now)]);
+  return { enabled: true, notes: notes.map(serializeNote), claims: claims.map(serializeClaim) };
 }
 
 export async function changeNotesEnabled(deps: Deps, teamId: string, enabled: boolean) {
