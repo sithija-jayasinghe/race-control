@@ -5,8 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-27
+
+Notes and commit messages no longer set off command rules.
+
 ### Fixed
 - Command rules no longer stop an agent for text that only mentions a command, such as a note or commit message with `npm publish` in it. Text that could be run, like a script sent to `bash` or `ssh`, is still checked.
+
+### Known limits
+- Command rules don't see a command that Python or Node code starts itself, or text saved under an ordinary name (such as `notes.txt`) that a later command runs. Text saved as a script, such as `deploy.sh` or a git hook, is checked when it's written.
 
 ## [0.4.1] - 2026-12-27
 
@@ -123,7 +130,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.2.0...v0.3.0
