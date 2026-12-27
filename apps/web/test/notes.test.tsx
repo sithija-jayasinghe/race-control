@@ -76,6 +76,17 @@ describe('notes on the Pit wall', () => {
     expect(await panel()).toHaveTextContent('Moving login to sessions.');
   });
 
+  it('keeps the switch for a lead who turns notes off with no cars on track', async () => {
+    const server = pitWall({ onTrack: false });
+    server.state.notes.set(TEAM.id, [note()]);
+    renderApp(`/t/${TEAM.id}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch', { name: 'Agents can leave notes' }));
+    expect(await screen.findByText(/Notes are off/)).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes' }));
+    expect(await screen.findByText('Moving login to sessions.')).toBeInTheDocument();
+  });
+
   it('plays a new note as a Team Radio card, and adds it to the list', async () => {
     const server = pitWall();
     renderApp(`/t/${TEAM.id}`);

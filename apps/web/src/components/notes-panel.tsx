@@ -63,7 +63,8 @@ export function NotesPanel({
   const set = useSetNotes(teamId);
   if (!data) return null;
   const notes = currentNotes(data.notes, now);
-  if (notes.length === 0 && (hideEmpty || !viewer.isLead)) return null;
+  // A lead always sees notes that are off, or there'd be no switch to turn them back on.
+  if (notes.length === 0 && (!viewer.isLead || (hideEmpty && data.enabled))) return null;
 
   return (
     <Panel
