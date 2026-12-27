@@ -31,7 +31,11 @@ export function radioPath(path: string): string {
   return clean.length > MAX_PATH ? `…${clean.slice(-(MAX_PATH - 1))}` : clean;
 }
 
-function ago(fromIso: string, now: Date): string {
+export function agentName(agent: Driver['agent']): string {
+  return agent === 'codex' ? 'Codex' : 'Claude Code';
+}
+
+export function ago(fromIso: string, now: Date): string {
   const minutes = Math.floor((now.getTime() - Date.parse(fromIso)) / 60_000);
   if (minutes < 1) return 'less than a minute ago';
   return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
@@ -46,8 +50,7 @@ export function radioMessage(about: Driver[], target: string, now: Date): string
   const latest = ago(about[0]!.lastAt, now);
   let who: string;
   if (about.length === 1) {
-    const agent = about[0]!.agent === 'codex' ? 'Codex' : 'Claude Code';
-    who = `${radioName(about[0]!)}'s ${agent} agent edited ${file} ${latest} in another session.`;
+    who = `${radioName(about[0]!)}'s ${agentName(about[0]!.agent)} agent edited ${file} ${latest} in another session.`;
   } else {
     const names = about.slice(0, 2).map((d) => `${radioName(d)}'s`);
     const others = about.length - 2;
