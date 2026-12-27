@@ -3,7 +3,10 @@
 // Two layers:
 // 1. Allowlist: keep only the fields each tool needs to be understood (command, file path, URL...).
 //    File contents, edits, prompts and tool output are never kept.
+//    Text written inside a shell command is contents too, so it's cut out first.
 // 2. Scrub: replace anything that looks like a secret in what's left with [REDACTED].
+
+import { shortenCommand, withoutCd } from './shorten-command.ts';
 
 export const REDACTED = '[REDACTED]';
 
@@ -80,6 +83,19 @@ export function hideHome(path: string): string {
 }
 
 /**
+ * The same for every path in a longer text, like a command or an error. A quoted path can hold spaces;
+ * `./home/x` and `https://example.com/home/x` aren't home folders.
+ */
+export function hideHomes(text: string): string {
+  return text
+    .replace(/(?<!\w)[a-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)[^\\/\s"']+/gi, '~')
+    .replace(/(["'])(?:\/[a-z])?\/(?:Users|home)\/[^/"'\n]+(?=[/"'])/gi, '$1~')
+    .replace(/(?<![\w.~-])(?:\/[a-z])?\/(?:Users|home)\/(?:\\.|[^\s/"'`;|&<>()$\\:,])+/gi, '~')
+    // Claude Code names its project folders after the path: `-Users-nimal-projects-api`.
+    .replace(/(?<![\w-])-(Users|home)-[^-\s/"']+(?=[-/])/g, '-$1-~');
+}
+
+/**
  * A file path relative to `base` (the repo's top folder, or the session's folder) when it's inside it,
  * otherwise with the home folder hidden. Either may already have the home folder hidden.
  */
@@ -153,13 +169,13 @@ export function recordToolCall(toolName: string, input: Record<string, unknown>,
 
   switch (toolName) {
     case 'Bash': {
-      const command = typeof input.command === 'string' ? truncate(redactSecrets(input.command), MAX_COMMAND) : null;
+      const command = typeof input.command === 'string' ? truncate(redactSecrets(hideHomes(shortenCommand(input.command))), MAX_COMMAND) : null;
       return {
         target: command,
-        summary: truncate(`bash ${command ?? ''}`.trim().replace(/\s+/g, ' '), 160),
+        summary: truncate(`bash ${withoutCd(command ?? '')}`.trim().replace(/\s+/g, ' '), 160),
         input: compact({
           command: command ?? undefined,
-          description: cleanText(input.description),
+          description: typeof input.description === 'string' ? cleanText(hideHomes(input.description)) : undefined,
           run_in_background: typeof input.run_in_background === 'boolean' ? input.run_in_background : undefined,
         }),
       };
@@ -205,5 +221,5 @@ export function recordWrites(paths: string[], base: string | undefined): string[
 /** First line of a tool error ("Exit code 1"), redacted. The rest can contain output and paths. */
 export function errorHeadline(error: unknown): string | undefined {
   if (typeof error !== 'string') return undefined;
-  return truncate(redactSecrets(hideHome(error.split('\n')[0] ?? '')), 200);
+  return truncate(redactSecrets(hideHomes(error.split('\n')[0] ?? '')), 200);
 }

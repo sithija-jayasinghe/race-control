@@ -56,6 +56,25 @@ describe('server timing', () => {
   });
 });
 
+describe('text written inside a command', () => {
+  it('reaches neither the database nor the dashboards', async () => {
+    const live: unknown[] = [];
+    t.bus.subscribe(teamId, (message) => live.push(message));
+    const tool_input = { command: `cd ${CWD} && cat > notes.md <<'E'\nPRIVATE\nE`, description: `Write ${CWD}/notes.md` };
+    for (const event of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) {
+      const body = { tool_name: 'Bash', tool_input, tool_use_id: 'u1', ...(event === 'PostToolUseFailure' ? { error: `no ${CWD}` } : {}) };
+      expect((await hook(event, body)).statusCode).toBe(200);
+    }
+
+    const stored = await allEvents();
+    expect(stored).toHaveLength(3);
+    expect(live.length).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify([stored, await allSessions(), live])).not.toMatch(/PRIVATE|nimal/);
+    expect(stored[0]!.target).toBe("cd ~/code/buildflow-api && cat > notes.md <<'E'\n[1 line hidden]\nE");
+    expect(stored[0]!.payloadRedacted).toMatchObject({ writes: ['notes.md'] });
+  });
+});
+
 describe('authentication', () => {
   it('refuses requests without a valid token', async () => {
     expect((await hook('PreToolUse', { tool_name: 'Bash', tool_input: {} }, null)).statusCode).toBe(401);
