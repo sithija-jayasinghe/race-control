@@ -113,11 +113,22 @@ function readExpansion(src: string, i: number, quoted: boolean): { part: Part; n
   return { part: { kind: 'text', text: '$' }, next: i + 1 };
 }
 
-function tokenize(src: string): Array<Token & { at: number }> {
-  const tokens: Array<Token & { at: number }> = [];
+/** Where a stretch of text starts, and the index just after it. */
+export type Span = { from: number; to: number };
+/** Parts of the text the tokens leave out, for `shortenCommand`. */
+export type ShellNotes = { quotes: Span[]; scripts: Span[]; skipped: Span[] };
+
+/** Splits a command into tokens. `at` and `end` say where each one is in `src`. */
+export function tokenize(src: string, notes?: ShellNotes): Array<Token & { at: number; end: number }> {
+  const tokens: Array<Token & { at: number; end: number }> = [];
+  const note = (kind: keyof ShellNotes, from: number, to: number) => notes?.[kind].push({ from, to: Math.min(to, src.length) });
+  const noteScript = (part: Part, from: number, next: number) => {
+    if (part.kind === 'script') note('scripts', from + (src[from] === '`' ? 1 : 2), next - 1);
+    else if (part.kind === 'unknown') note('skipped', from, next);
+  };
   /** Where the token being read starts. */
   let at = 0;
-  const push = (token: Token) => tokens.push(Object.assign(token, { at }));
+  const push = (token: Token) => tokens.push(Object.assign(token, { at, end: Math.min(i, src.length) }));
   /** Heredocs announced on this line; their bodies start on the next. */
   let heredocs: Array<{ token: Extract<Token, { kind: 'heredoc' }>; tag: string; tabs: boolean }> = [];
   let i = 0;
@@ -140,9 +151,10 @@ function tokenize(src: string): Array<Token & { at: number }> {
         const from = c === '$' ? i + 2 : i + 1;
         const end = src.indexOf("'", from);
         text += src.slice(from, end < 0 ? src.length : end);
+        note('quotes', from, end < 0 ? src.length : end);
         i = end < 0 ? src.length : end + 1;
       } else if (c === '"') {
-        i++;
+        const from = ++i;
         while (i < src.length && src[i] !== '"') {
           if (src[i] === '\\' && /[$`"\\\n]/.test(src[i + 1] ?? '')) {
             if (src[i + 1] !== '\n') text += src[i + 1];
@@ -151,14 +163,17 @@ function tokenize(src: string): Array<Token & { at: number }> {
             flush();
             const { part, next } = readExpansion(src, i, true);
             word.push(part);
+            noteScript(part, i, next);
             i = next;
           } else text += src[i++];
         }
+        note('quotes', from, i);
         i++;
       } else if (c === '$' || c === '`') {
         flush();
         const { part, next } = readExpansion(src, i, false);
         word.push(part);
+        noteScript(part, i, next);
         i = next;
       } else if (c === '~' && i === start && /^(?:\/|\s|$|[;&|)])/.test(src.slice(i + 1, i + 2))) {
         word.push({ kind: 'home' });
@@ -167,7 +182,9 @@ function tokenize(src: string): Array<Token & { at: number }> {
         // An array: `files=(a b)`.
         flush();
         word.push({ kind: 'unknown' });
-        i = closing(src, i + 1, '(', ')');
+        const from = i + 1;
+        i = closing(src, from, '(', ')');
+        note('skipped', from, i - 1);
       } else if (SPACE.test(c) || ';&|<>()'.includes(c)) break;
       else {
         text += c;
@@ -206,9 +223,11 @@ function tokenize(src: string): Array<Token & { at: number }> {
     else if (c === '#') {
       const eol = src.indexOf('\n', i);
       i = eol < 0 ? src.length : eol;
+      note('skipped', at + 1, i);
     } else if (c === '(' && src[i + 1] === '(' && commandStart) {
       // Arithmetic, where `>` compares.
       i = closing(src, i + 1, '(', ')');
+      note('skipped', at, i);
     } else if (c === '(' || c === ')') {
       push({ kind: c === '(' ? 'open' : 'close' });
       commandStart = true;
@@ -216,8 +235,10 @@ function tokenize(src: string): Array<Token & { at: number }> {
     } else if (c === '>' || c === '<' || (c === '&' && src[i + 1] === '>')) {
       if (src[i + 1] === '(') {
         const next = closing(src, i + 2, '(', ')');
-        push({ kind: 'word', word: [{ kind: 'script', text: src.slice(i + 2, next - 1) }] });
+        note('scripts', i + 2, next - 1);
+        const text = src.slice(i + 2, next - 1);
         i = next;
+        push({ kind: 'word', word: [{ kind: 'script', text }] });
         continue;
       }
       const op = /^(?:&>>?|>>|>\||>&|>|<<<|<<-?|<>|<&|<)/.exec(src.slice(i, i + 3))![0];
