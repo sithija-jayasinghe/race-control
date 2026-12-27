@@ -64,6 +64,13 @@
       "when": 1798112670063,
       "tag": "0008_shell_writes_index",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798354781687,
+      "tag": "0009_hide_text_in_commands",
+      "breakpoints": true
     }
   ]
 }
