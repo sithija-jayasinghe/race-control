@@ -140,8 +140,10 @@ function allowed(rule: MatchableRule, subject: Subject): boolean {
   return covers(rule, subject) || (subject.outer ?? []).some((text) => covers(rule, { ...subject, text }));
 }
 
+const matches = (rule: MatchableRule, touched: Subject[]) => rule.enabled && touched.some((subject) => covers(rule, subject));
+
 export function ruleMatches(rule: MatchableRule, call: ToolCall): boolean {
-  return rule.enabled && subjects(call).some((subject) => covers(rule, subject));
+  return matches(rule, subjects(call));
 }
 
 export type Evaluation<R extends MatchableRule = MatchableRule> = {
@@ -167,7 +169,9 @@ const oldestFirst = (a: MatchableRule, b: MatchableRule) => a.createdAt.getTime(
  * A call held for files lists every file that needs a lead, the deciding rule's first: approving lets them all through.
  */
 export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCall): Evaluation<R> {
-  const matched = rules.filter((rule) => ruleMatches(rule, call)).sort(oldestFirst);
+  // Read once: a team can have 100 rules.
+  const touched = subjects(call);
+  const matched = rules.filter((rule) => matches(rule, touched)).sort(oldestFirst);
   const shadow = matched.filter((rule) => rule.mode === 'shadow');
   const enforced = matched.filter((rule) => rule.mode === 'enforce');
 
@@ -178,7 +182,7 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   const command = call.command?.trim();
   const wholeCallAllowed =
     call.toolName === 'Bash' && allows.some((rule) => toolMatches(rule.tool, 'Bash') && !/[*?]/.test(rule.pattern) && rule.pattern === command);
-  const uncovered = wholeCallAllowed ? [] : subjects(call).filter((subject) => !allows.some((rule) => allowed(rule, subject)));
+  const uncovered = wholeCallAllowed ? [] : touched.filter((subject) => !allows.some((rule) => allowed(rule, subject)));
   const approves = enforced.filter((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
   const approve = approves[0];
   if (!approve) return { shadow, enforced: allows[0] };

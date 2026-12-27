@@ -336,6 +336,16 @@ describe('text that only mentions a command', () => {
     }
   });
 
+  it('is read once, however many rules there are', () => {
+    const rules = Array.from({ length: 100 }, () => publish);
+    for (const command of ['$(x) '.repeat(20_000), "echo 'a;b' | cat; ".repeat(5000), 'cat <<A\nA\n'.repeat(10_000)]) {
+      const typed = { toolName: 'Bash', target: command, command };
+      const started = performance.now();
+      evaluateRules(rules, typed);
+      expect(performance.now() - started).toBeLessThan(2000);
+    }
+  });
+
   it('counts when something runs it, or next to a real command', () => {
     expect(evaluateRules([publish], call('ssh host "cd app && npm publish"')).enforced).toBe(publish);
     expect(evaluateRules([push], call("cat > x.sh <<'E'\ngit push -f origin main\nE\nbash x.sh")).enforced).toBe(push);
