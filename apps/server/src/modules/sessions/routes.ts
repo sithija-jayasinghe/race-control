@@ -67,10 +67,13 @@ export function sessionRoutes(app: FastifyInstance, deps: AppDeps) {
     },
   );
 
-  // Where agents send hooks, for the settings snippet in the dashboard.
+  // Where agents send hooks and ask questions, for the settings snippets in the dashboard.
   r.get(
     '/setup/hooks',
     { preHandler: requireUser, schema: { response: { 200: hookSetupSchema, 401: errorResponseSchema } } },
-    () => ({ hooksUrl: `${deps.publicUrl.replace(/\/+$/, '')}/hooks` }),
+    () => {
+      const base = deps.publicUrl.replace(/\/+$/, '');
+      return { hooksUrl: `${base}/hooks`, mcpUrl: `${base}/mcp` };
+    },
   );
 }

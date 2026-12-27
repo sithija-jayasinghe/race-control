@@ -33,6 +33,10 @@ Run `pnpm push:keys` once and put both lines in `.env`. Leads can then turn on n
 
 Sign in, create a token in **Settings**, add its `export RACE_CONTROL_TOKEN=…` line to your shell profile, and copy the hook settings from **Connect Claude Code** into your project's `.claude/settings.json`. Your sessions then appear on the Pit wall. By default your agent carries on if Race Control is down; pick **Block** under "If Race Control is down" to stop tool calls instead (Claude Code 2.1.295+). With Block, a missing or revoked token also stops every tool call.
 
+### Let agents ask who's working on what (optional)
+
+Step 4 of **Connect Claude Code** has a snippet for Claude Code (`.mcp.json`) and one for Codex (`~/.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers, so Codex can ask but isn't seen yet.
+
 ## Commands
 
 | Command | What it does |

@@ -1,4 +1,4 @@
-import { TOKEN_ENV_VAR, buildHookSettings } from '@race-control/shared';
+import { buildClaudeMcpSettings, buildCodexMcpSettings, buildHookSettings, MCP_AGENT_NOTE, TOKEN_ENV_VAR } from '@race-control/shared';
 import { Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CopyButton } from '@/components/copy-button';
@@ -44,6 +44,39 @@ function Choice<K extends string>({ label, options, value, onChange }: { label: 
 const LOCATION_LABELS = { project: LOCATIONS.project.label, user: LOCATIONS.user.label };
 const DOWN_LABELS = { open: 'Carry on', closed: 'Block' };
 
+const AGENTS = {
+  claude: {
+    label: 'Claude Code',
+    file: '.mcp.json',
+    noteFile: 'CLAUDE.md',
+    note: 'In the project folder. You can commit it. Claude Code asks you to approve it once.',
+  },
+  codex: {
+    label: 'Codex',
+    file: '~/.codex/config.toml',
+    noteFile: 'AGENTS.md',
+    note: "In your home folder. Codex can ask about your team, but its own edits don't show up here yet.",
+  },
+} as const;
+const AGENT_LABELS = { claude: AGENTS.claude.label, codex: AGENTS.codex.label };
+
+/** Text to copy into a file, with its button. */
+function Snippet({ label, text, wrap }: { label: string; text: string; wrap?: boolean }) {
+  return (
+    <div className="relative">
+      <pre
+        aria-label={label}
+        className={cn('max-h-64 overflow-auto rounded-xl bg-black/40 p-3 pr-24 font-mono text-[11px] leading-relaxed', wrap && 'min-h-13 whitespace-pre-wrap')}
+      >
+        {text}
+      </pre>
+      <div className="absolute top-2 right-2">
+        <CopyButton text={text} label={label.toLowerCase()} />
+      </div>
+    </div>
+  );
+}
+
 function Step({ number, done, title, children }: { number: number; done: boolean; title: string; children: ReactNode }) {
   return (
     <li className="flex gap-3">
@@ -75,6 +108,10 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
   const mySession = (sessions.data ?? []).find((s) => s.userId === myUserId);
   const snippet = setup.data ? JSON.stringify(buildHookSettings(setup.data.hooksUrl, { failClosed: whenDown === 'closed' }), null, 2) : '';
   const where = LOCATIONS[location];
+  const [agent, setAgent] = useState<keyof typeof AGENTS>('claude');
+  const asking = AGENTS[agent];
+  const mcpUrl = setup.data?.mcpUrl;
+  const mcpSnippet = !mcpUrl ? '' : agent === 'claude' ? JSON.stringify(buildClaudeMcpSettings(mcpUrl), null, 2) : buildCodexMcpSettings(mcpUrl);
 
   return (
     <Panel title="Connect Claude Code">
@@ -109,17 +146,7 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
             </p>
           )}
           {snippet && (
-            <div className="relative">
-              <pre
-                aria-label="Hook settings"
-                className="max-h-64 overflow-auto rounded-xl bg-black/40 p-3 pr-24 font-mono text-[11px] leading-relaxed"
-              >
-                {snippet}
-              </pre>
-              <div className="absolute top-2 right-2">
-                <CopyButton text={snippet} label="hook settings" />
-              </div>
-            </div>
+            <Snippet label="Hook settings" text={snippet} />
           )}
         </Step>
 
@@ -129,6 +156,18 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
               ? `Connected. Your last activity arrived ${timeAgo(mySession.lastEventAt)}.`
               : "You'll appear on the Pit wall within seconds of your first action."}
           </p>
+        </Step>
+
+        <Step number={4} done={false} title="Let agents ask who's working on what (optional)">
+          <Choice label="Which agent" options={AGENT_LABELS} value={agent} onChange={setAgent} />
+          <p className="text-sm text-muted-foreground">
+            Add this to <code className="font-mono text-xs text-foreground">{asking.file}</code>. {asking.note}
+          </p>
+          {mcpSnippet && <Snippet label="Connection settings" text={mcpSnippet} />}
+          <p className="text-sm text-muted-foreground">
+            Then add this line to <code className="font-mono text-xs text-foreground">{asking.noteFile}</code>, so your agent remembers to ask.
+          </p>
+          <Snippet label="Agent note" text={MCP_AGENT_NOTE} wrap />
         </Step>
       </ol>
     </Panel>

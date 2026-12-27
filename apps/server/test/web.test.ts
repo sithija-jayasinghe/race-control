@@ -10,6 +10,8 @@ describe('routeUrl', () => {
     expect(routeUrl('/api/teams?x=1', true)).toBe('/teams?x=1');
     expect(routeUrl('/hooks/PreToolUse', true)).toBe('/hooks/PreToolUse');
     expect(routeUrl('/health', true)).toBe('/health');
+    expect(routeUrl('/mcp', true)).toBe('/mcp');
+    expect(routeUrl('/mcp-guide', true)).toBe('/_web/mcp-guide');
     expect(routeUrl('/teams', true)).toBe('/_web/teams');
     expect(routeUrl('/auth/verify', true)).toBe('/_web/auth/verify');
     expect(routeUrl('/', true)).toBe('/_web/');
@@ -90,5 +92,7 @@ describe('serving the web app', () => {
     expect((await get('/health')).json()).toEqual({ status: 'ok' });
     const hook = await t.app.inject({ method: 'POST', url: '/hooks/PreToolUse', payload: {} });
     expect(hook.statusCode).toBe(401);
+    expect((await t.app.inject({ method: 'POST', url: '/mcp', payload: {} })).statusCode).toBe(401);
+    expect((await get('/.well-known/oauth-protected-resource')).statusCode).toBe(404);
   });
 });

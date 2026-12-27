@@ -69,8 +69,8 @@ export function flagsFromEdits(edits: Edit[], windowMs = YELLOW_FLAG_WINDOW_MS):
   return flags.sort((a, b) => b.drivers[0]!.lastAt.localeCompare(a.drivers[0]!.lastAt));
 }
 
-/** Files in one repo. */
-export type RepoFiles = { repoKey: string; targets: string[] };
+/** Files in one repo, or the whole repo without `targets`. */
+export type RepoFiles = { repoKey: string; targets?: string[] };
 
 /** The files a call edits in its repo: an edit tool's file, or those a shell command writes. */
 export function editedFiles(call: { toolName: string | null; target: string | null; writes: string[] }): string[] {
@@ -89,7 +89,7 @@ const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]|(?:^|\/)(?:no
  * who, which file, when. Calls a rule or a lead stopped, or that still wait for one, never touched the file.
  */
 export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?: RepoFiles): Promise<Edit[]> {
-  if (files?.targets.length === 0) return [];
+  if (files?.targets?.length === 0) return [];
   const since = new Date(now.getTime() - YELLOW_FLAG_WINDOW_MS);
   const columns = {
     sessionId: events.sessionId,
@@ -120,7 +120,7 @@ export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?:
           inWindow,
           inArray(events.toolName, [...EDIT_TOOLS]),
           isNotNull(events.target),
-          files ? inArray(events.target, files.targets) : undefined,
+          files?.targets ? inArray(events.target, files.targets) : undefined,
         ),
       )
       .limit(MAX_EDITS),
@@ -132,7 +132,7 @@ export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?:
       .where(and(inWindow, sql`${events.payloadRedacted} -> 'writes' is not null`))
       .limit(MAX_EDITS),
   ]);
-  const wanted = files && new Set(files.targets);
+  const wanted = files?.targets && new Set(files.targets);
   return [
     ...edits,
     ...commands.flatMap(({ writes, ...command }) =>

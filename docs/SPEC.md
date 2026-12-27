@@ -227,7 +227,8 @@ The simulator's Demo team enforces the migration rule and a `.env` rule that blo
 - **Tokens:** generate random tokens, store only a hash, show the token once, and allow revoking. Developer tokens look like `rc_<43 chars>` so secret scanners and our own redaction can recognise them. A token belongs to one team; developers manage their own (up to 10 active), leads can see and revoke everyone's. Removing a member deletes their tokens. `last_used_at` is updated at most every 5 minutes.
 - **Team isolation:** every query is scoped by `teamId` from the authenticated token or session. Add tests that prove one team can't read another's data. In the API, a `:teamId` in the URL is only used after the user's membership is confirmed; teams you aren't in answer `404`, exactly like teams that don't exist.
 - **Invites** are reusable links that expire after 7 days and can be revoked by a lead. Like magic links, the token sits in the URL fragment and only its hash is stored. A team always keeps at least one lead.
-- **Rate limit** the ingest endpoints per token.
+- **Rate limit** the ingest and MCP endpoints per token.
+- **MCP** (`/mcp`): the token decides the team, never the agent's arguments. Requests from other sites' pages are refused, and an error inside a tool never reaches the agent, because a database error can quote its query.
 - **Live channel** (`GET /teams/:teamId/live`, WebSocket): only signed-in members of the team, and only from the dashboard's own origin (`WEB_URL`), because browsers send cookies on WebSocket handshakes from any site. Each team is its own channel inside the server, and only redacted metadata is sent. Removing a member closes their connection.
 - **Notification addresses** come from the browser, and the server sends requests to them, so only the known push services (Google, Apple, Mozilla, Microsoft) are accepted. A device belongs to a login: signing out removes it.
 - **Agent-to-agent text is untrusted.** Anything Race Control puts into an agent's context (Team Radio) could be used for prompt injection. Heads-ups are built by the server from stored metadata (who, which file, when, which agent), never from free text another agent wrote. Free-text notes (Phase 2) are length-limited, redacted, clearly labelled as information rather than instructions, and a lead can turn them off.
@@ -273,6 +274,7 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 | Repo | pnpm workspaces: `apps/server`, `apps/web`, `packages/shared` | Shared event and rule types |
 | Server | Fastify + `@fastify/websocket` | Fast, typed, easy long-held requests for approvals |
 | Database | PostgreSQL (Neon free tier) + Drizzle ORM | Relational data with JSONB for event payloads |
+| MCP | `@modelcontextprotocol/server`, the official library | Serves current and older clients from one definition |
 | Web | React + Vite + Tailwind CSS + TanStack Query | Fast dashboard, live updates via WebSocket |
 | Auth | Users: magic link, then GitHub, Google and passkeys, all linked to one account ([ADR 0002](decisions/0002-dashboard-login.md)); a 30-day `httpOnly` cookie; sign-in emails sent with Resend. Hooks: Bearer developer tokens | No passwords to store; developers sign in the way they already do |
 | Tests | Vitest, Fastify `inject` for HTTP, PGlite for database tests ([ADR 0001](decisions/0001-pglite-for-database-tests.md)); Playwright for one end-to-end flow | Confidence in the guardrail engine and team isolation |
@@ -327,7 +329,7 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 - **Weekly AI report** per developer and per repo
 - Slack alerts for blocked actions and pending approvals
 - Policies distributed through Claude Code's managed settings for whole organisations
-- **Team Radio over MCP**, so agents can ask and leave notes, and so Codex can join (section 12)
+- **Team Radio over MCP**, so agents can ask and leave notes, and so Codex can join (section 12). Asking is built; notes and claims are next
 - **Remote approvals for developers:** answer your own agent's permission prompts from your phone, using the `PermissionRequest` hook
 - **Safety car:** alert when an agent loops on the same failing command, or has waited on a permission prompt too long
 - **Rules as code:** a `.racecontrol.yml` in the repo, so rule changes go through pull request review
@@ -370,15 +372,20 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 - The same overlap check drives the lead's **yellow flag** on the dashboard.
 - The developer pastes nothing extra: it reuses the `PreToolUse` hook.
 
-**Part 2: talking over MCP (Phase 2).** Race Control exposes a remote MCP server, authenticated with the same developer token. Both Claude Code and Codex CLI support remote MCP servers over HTTP. Tools:
+**Part 2: asking over MCP (Phase 2, in steps).** Race Control is a remote MCP server at `/mcp`, authenticated with the same developer token as the hooks, so agents from different vendors can coordinate. It speaks the current protocol (`2026-07-28`) and the 2025 versions, and keeps no session.
 
-- `who_is_working_on(path)`: recent sessions that touched a path
-- `post_note(text, paths?)` and `read_notes(repo)`: short notes such as "refactoring src/auth, avoid until done"
-- `claim(path)` and `release(path)`: soft locks other agents can see. Advisory only, not enforced
+| Tool | State | What it does |
+|---|---|---|
+| `who_is_working_on(path?, repo?)` | Built | Whose agents changed a file or folder in the last 30 minutes, from the same stored metadata as heads-ups. The caller's own agents are included, because an MCP call doesn't say which session it comes from |
+| `post_note(text, paths?)`, `read_notes(repo)` | Next | Short notes such as "refactoring src/auth, avoid until done". They follow the untrusted-text rules in section 6 and are never pushed into another agent |
+| `claim(path)`, `release(path)` | Later | Soft locks other agents can see. Advisory only, not enforced |
 
-This is how agents from different vendors (Claude Code and Codex) coordinate. Notes follow the untrusted-text rules in section 6.
+- **Which repo:** an MCP call carries no folder or git remote, so the agent passes `repo`: a git remote (upstream first, like the session hook) or the folder name. Without it, Race Control uses the developer's active repo if there is exactly one, and otherwise asks.
+- **Paths** are relative to the repo's top folder. An absolute path works when it's inside a folder the developer's agents have used for that repo.
+- **Agents ask only when told to**, so the Connect panel has a line for `CLAUDE.md` or `AGENTS.md`.
+- **Limits:** only agents with Race Control's hooks (Claude Code) show up in answers. Codex can ask, but its own edits aren't seen yet. Codex support follows its docs and hasn't been tried with a real Codex. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
 
-**Open questions:** does Codex have a pre-tool hook that could support Part 1? (Unconfirmed as of 2026-10-27.) "The same repo" is detected by git remote, falling back to the folder name (section 4).
+**Codex hooks (checked 2026-12-27):** Codex now has a `PreToolUse` hook that accepts `additionalContext` and `deny`, so Part 1 and the rules could cover it later. Its handlers are commands or MCP tools, not HTTP, each developer has to trust them, and edits arrive as `apply_patch` text.
 
 ### Other differentiators
 

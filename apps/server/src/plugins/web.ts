@@ -3,8 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { stripApiPrefix } from '../lib/api-prefix.ts';
 
 // In production one server is the whole site (ADR 0003): the dashboard's pages and files, its API
-// under `/api`, and the agent hooks. The web app's paths (`/teams`, `/auth/verify`, ...) overlap the
-// API's, so every browser path that isn't the API, a hook or the health check goes to the web app.
+// under `/api`, and the agent routes (hooks and MCP). The web app's paths (`/teams`, `/auth/verify`, ...) overlap the
+// API's, so every browser path that isn't the API, an agent route or the health check goes to the web app.
 
 /** Where the web app's files are routed inside the server. Never seen by browsers. */
 export const WEB_PREFIX = '/_web';
@@ -14,7 +14,9 @@ export function routeUrl(url: string, servingWeb: boolean): string {
   const api = stripApiPrefix(url);
   if (api !== url || !servingWeb) return api;
   const path = url.split('?')[0]!;
-  if (path === '/health' || path === '/hooks' || path.startsWith('/hooks/')) return url;
+  if (path === '/health' || path === '/mcp' || path === '/hooks' || path.startsWith('/hooks/')) return url;
+  // MCP clients look here for a way to sign in. There is none, so they need a real 404, not the app's page.
+  if (path.startsWith('/.well-known/')) return url;
   return `${WEB_PREFIX}${url}`;
 }
 

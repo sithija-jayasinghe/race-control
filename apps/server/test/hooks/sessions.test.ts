@@ -165,7 +165,7 @@ describe('GET /setup/hooks', () => {
   it('tells signed-in people where agents send hooks', async () => {
     const response = await lead.request('GET', '/setup/hooks');
 
-    expect(response.json()).toEqual({ hooksUrl: `${TEST_PUBLIC_URL}/hooks` });
+    expect(response.json()).toEqual({ hooksUrl: `${TEST_PUBLIC_URL}/hooks`, mcpUrl: `${TEST_PUBLIC_URL}/mcp` });
   });
 
   it('requires a login', async () => {

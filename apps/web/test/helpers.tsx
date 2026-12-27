@@ -212,7 +212,7 @@ export function fakeServer(options: { signedIn?: boolean; teams?: MeResponse['te
         return ok({ approval, allowRule });
       },
     ],
-    ['GET', /^\/setup\/hooks$/, () => ok({ hooksUrl: 'http://api.test/hooks' })],
+    ['GET', /^\/setup\/hooks$/, () => ok({ hooksUrl: 'http://api.test/hooks', mcpUrl: 'http://api.test/mcp' })],
     ['GET', /^\/teams\/([^/]+)\/tokens$/, (_, [teamId]) => ok(state.tokens.get(teamId!) ?? [])],
     [
       'POST',
