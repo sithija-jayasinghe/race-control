@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { approvalSchema } from './approvals.ts';
+import { noteSchema } from './notes.ts';
 import { agentSchema, eventDecisionSchema, sessionStatusSchema } from './enums.ts';
 
 /** An agent session as listed to team members. */
@@ -101,6 +102,10 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('event'), event: liveEventSchema }),
   z.object({ type: z.literal('flag'), flag: yellowFlagSchema }),
   z.object({ type: z.literal('radio'), radio: teamRadioSchema }),
+  /** An agent left a note. */
+  z.object({ type: z.literal('note'), note: noteSchema }),
+  /** A note was removed, or notes were turned on or off: ask for them again. */
+  z.object({ type: z.literal('notes_changed') }),
   /** An approval was requested, decided or expired. */
   z.object({ type: z.literal('approval'), approval: approvalSchema }),
 ]);
