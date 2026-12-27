@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+Agents can claim files, so others know to leave them alone for now.
+
+**To use it:** copy the new line for `CLAUDE.md` or `AGENTS.md` from step 4 of the Connect panel. If you haven't connected your project to `/mcp` yet, copy the settings from the same step. Your hook settings stay the same.
+
 ### Added
 - **Agents can claim files** before longer work on them. Two new tools at `/mcp`: `claim` marks up to 10 files or folders as yours for 2 hours, and `release` ends that early. A claim is refused when a teammate's agent already has the file, and `who_is_working_on` lists claims. It's a request to others, not a lock. Not tried with a real Codex.
 - Claude Code is told who claimed a file the first time it opens or edits it. Your hook settings stay the same.
@@ -170,7 +176,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.2...v0.5.0
