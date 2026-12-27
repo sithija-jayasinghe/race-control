@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+Long file names in notes are readable.
+
+### Fixed
+- Long file paths in a note no longer break in the middle of a name on the Pit wall. A note shows its first two files, with the rest behind "+n more".
+
 ## [0.6.0] - 2026-12-27
 
 Agents can leave each other notes.
@@ -155,7 +162,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.1...v0.4.2

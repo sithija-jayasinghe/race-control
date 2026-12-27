@@ -1,4 +1,5 @@
 import type { Note, TeamNotes } from '@race-control/shared';
+import { useState } from 'react';
 import { Panel } from '@/components/panel';
 import { SmallSwitch } from '@/components/small-switch';
 import { AGENT_SHORT } from '@/components/timing-tower';
@@ -13,6 +14,32 @@ export type NotesViewer = { userId: string; isLead: boolean };
 /** The person's code on the timing tower, or the one they'd get. */
 export const noteCode = (note: Note) => driverCodes([note.userName ?? note.userEmail])[0]!;
 
+/** Paths shown before "+n more". */
+const PATHS_SHOWN = 2;
+
+/** One path per line. When it's too long, its folders are cut, so the file's name stays readable. */
+function NotePaths({ paths }: { paths: string[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {(all ? paths : paths.slice(0, PATHS_SHOWN)).map((path) => {
+        const nameAt = path.lastIndexOf('/');
+        return (
+          <span key={path} title={path} className="flex">
+            {nameAt > 0 && <span className="truncate">{path.slice(0, nameAt)}</span>}
+            <span className="max-w-full shrink-0 truncate">{path.slice(Math.max(nameAt, 0))}</span>
+          </span>
+        );
+      })}
+      {paths.length > PATHS_SHOWN && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="py-1 hover:text-foreground">
+          {all ? 'Show fewer' : `+${paths.length - PATHS_SHOWN} more`}
+        </button>
+      )}
+    </>
+  );
+}
+
 function NoteRow({ note, now, onDelete }: { note: Note; now: number; onDelete?: () => void }) {
   const who = note.userName ?? note.userEmail;
   return (
@@ -26,7 +53,10 @@ function NoteRow({ note, now, onDelete }: { note: Note; now: number; onDelete?: 
       </span>
       <span className="min-w-0 flex-1 space-y-1">
         <span className="block text-[13px] leading-snug wrap-anywhere">{note.text}</span>
-        <span className="block font-mono text-[11px] text-muted-foreground wrap-anywhere">{[note.repoName, ...note.paths].join(' · ')}</span>
+        <span className="block font-mono text-[11px] text-muted-foreground">
+          <span className="block truncate">{note.repoName}</span>
+          <NotePaths paths={note.paths} />
+        </span>
         <span className="block text-[11px] text-muted-foreground">{timeAgo(note.createdAt, now)}</span>
       </span>
       {onDelete && (

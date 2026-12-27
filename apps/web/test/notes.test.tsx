@@ -19,8 +19,24 @@ describe('notes on the Pit wall', () => {
     renderApp(`/t/${TEAM.id}`);
 
     const rows = within(await panel()).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('NIMCDXMoving login to sessions.buildflow-api · src/auth4 min. ago');
+    expect(rows[0]).toHaveTextContent('NIMCDXMoving login to sessions.buildflow-apisrc/auth4 min. ago');
     expect(rows[1]).toHaveTextContent('<b>not markup</b>buildflow-api');
+  });
+
+  it('shows two paths, and the rest when asked', async () => {
+    const server = pitWall();
+    server.state.notes.set(TEAM.id, [note({ paths: ['src/app/page.tsx', 'README.md', 'src/a.ts', 'src/b.ts'] })]);
+    renderApp(`/t/${TEAM.id}`);
+    const user = userEvent.setup();
+
+    const more = await screen.findByRole('button', { name: '+2 more' });
+    const row = within(await panel()).getByRole('listitem');
+    expect(row).toHaveTextContent('src/app/page.tsxREADME.md+2 more');
+    expect(screen.getByTitle('src/app/page.tsx')).toBeInTheDocument();
+    await user.click(more);
+    expect(row).toHaveTextContent('README.mdsrc/a.tssrc/b.tsShow fewer');
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(row).not.toHaveTextContent('src/a.ts');
   });
 
   it('lets a lead delete a note and turn notes off', async () => {
