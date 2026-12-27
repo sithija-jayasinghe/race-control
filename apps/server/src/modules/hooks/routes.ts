@@ -1,21 +1,14 @@
 import { hookPayloadSchemas, isIngestedHookEvent, REPO_REMOTE_HEADER, REPO_ROOT_HEADER, repoHeadersSchema } from '@race-control/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../../app.ts';
-import { hashToken } from '../../lib/secure-token.ts';
-import { bearerToken, requireDevToken } from '../../plugins/dev-token-auth.ts';
+import { requireDevToken, tokenRateLimitKey } from '../../plugins/dev-token-auth.ts';
 import { ingestHookEvent } from './service.ts';
 
 const paramsSchema = z.object({ event: z.string().min(1).max(100) });
 
 /** Tool results (file reads, command output) can be large. We discard them, but must accept them. */
 const BODY_LIMIT = 5 * 1024 * 1024;
-
-/** Rate limits are per token, so one busy laptop can't slow down the rest of the team. */
-function rateLimitKey(request: FastifyRequest): string {
-  const token = bearerToken(request);
-  return token ? `token:${hashToken(token)}` : `ip:${request.ip}`;
-}
 
 /**
  * `POST /hooks/:event`: where Claude Code's HTTP hooks send events (SPEC section 4).
@@ -31,7 +24,7 @@ export function hookRoutes(app: FastifyInstance, deps: AppDeps) {
     {
       bodyLimit: BODY_LIMIT,
       preHandler: requireDevToken(deps),
-      config: { rateLimit: { max: 1200, timeWindow: '1 minute', keyGenerator: rateLimitKey } },
+      config: { rateLimit: { max: 1200, timeWindow: '1 minute', keyGenerator: tokenRateLimitKey } },
       // The server's own time, from receiving the request to answering it, in the standard Server-Timing
       // header. The round trip an agent sees adds the network, so this is what the 50 ms target is checked
       // against (SPEC section 9). A held request's time includes the lead's.
