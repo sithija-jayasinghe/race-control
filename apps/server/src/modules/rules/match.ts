@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
-import { EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
-import { ruleParts } from '../../lib/command-parts.ts';
+import { commandParts, EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
+import { ruleParts, SCRIPT_FILE } from '../../lib/command-parts.ts';
 import type { ShellCommand } from '../../lib/shell-writes.ts';
 
 // Rule matching (SPEC section 5). Patterns are wildcards, never user-written regular expressions, and
@@ -118,7 +118,9 @@ function subjects(call: ToolCall): Subject[] {
     return call.target === null ? [] : [{ text: posix.normalize(call.target), path: true, tools: [call.toolName] }];
   }
   // As typed, without text that nothing runs, and as the reader understood it.
-  const typed = call.command === null ? [] : ruleParts(call.command);
+  // A script it writes can be run later (`cd .git/hooks && cat > pre-push`), so then all text counts.
+  const split = call.writes?.some((path) => SCRIPT_FILE.test(path)) ? commandParts : ruleParts;
+  const typed = call.command === null ? [] : split(call.command);
   const read = (call.commands ?? []).filter(({ text, outer }) => outer.length > 0 || !typed.includes(text));
   return [
     ...typed.map((text) => ({ text, path: false, tools: ['Bash'] })),

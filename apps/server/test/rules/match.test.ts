@@ -346,6 +346,11 @@ describe('text that only mentions a command', () => {
     }
   });
 
+  it('counts when it goes to a script, wherever the command is', () => {
+    const command = "cd .git/hooks && cat > pre-push <<'E'\nnpm publish\nE";
+    expect(evaluateRules([publish], { ...call(command), writes: readShell(command).writes }).enforced).toBe(publish);
+  });
+
   it('counts when something runs it, or next to a real command', () => {
     expect(evaluateRules([publish], call('ssh host "cd app && npm publish"')).enforced).toBe(publish);
     expect(evaluateRules([push], call("cat > x.sh <<'E'\ngit push -f origin main\nE\nbash x.sh")).enforced).toBe(push);

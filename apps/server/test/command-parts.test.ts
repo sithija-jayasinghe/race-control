@@ -17,6 +17,10 @@ describe('ruleParts', () => {
     expect(ruleParts("cat > a.md <<'E' && ls\none\ntwo\nE\npwd")).toEqual(["cat > a.md <<'E'", 'ls', 'E', 'pwd']);
   });
 
+  it('keeps quotes inside quotes in one piece', () => {
+    expect(ruleParts(`git commit -m "$(echo 'a;b')" && ls`)).toEqual([`git commit -m "$(echo 'a;b')"`, 'ls']);
+  });
+
   it.each([
     ['a note', `cd docs && cat > n.md <<'E'\n${P}\nE\npnpm test`],
     ['a note with an odd quote', `cat > n.md <<'E'\nit's\n${P}\nE\nls`],
@@ -66,6 +70,10 @@ describe('ruleParts', () => {
     ['$(…) in a sum', `echo "$((1 + $(a; ${P})))"`],
     ['$(…) in a list', `x=("$(a\n${P}\n)")`],
     ['a git editor', `GIT_EDITOR="a; ${P}" git commit`],
+    ['a git editor that runs a saved file', `cat > n <<'E'\n${P}\nE\nGIT_EDITOR="sh n" git commit`],
+    ['a search option that runs a saved file', `cat > n <<'E'\n${P}\nE\nrg --pre "sh n" x`],
+    ['backticks in quotes', `git commit -m "x \`true; ${P}\`"`],
+    ['a script in quotes', `echo '#!/bin/sh\n${P}' > run`],
     ['a git option', `git fetch --upload-pack "a; ${P}" origin`],
     ['a search option', `rg --pre "a; ${P}" x`],
     ['PowerShell', `cat x <<E | pwsh\n${P}\nE`],

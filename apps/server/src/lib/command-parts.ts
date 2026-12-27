@@ -31,7 +31,7 @@ const UNKNOWN_PROGRAM = /^(?:\$|`|~|\/(?!(?:usr\/|opt\/homebrew\/)?(?:local\/)?s
 const WRAPPER = /^(?:env|nohup|timeout|nice|setsid|stdbuf|caffeinate)$/;
 
 /** Files that get run later, maybe by the next command: scripts, makefiles, git hooks and shell settings. */
-const SCRIPT_FILE = /\.(?:(?:ba|z|k|fi)?sh|command|ps1|bat|cmd|mk)$|(?:^|\/)(?:GNU)?[Mm]akefile$|(?:^|\/)[Jj]ustfile$|(?:^|\/)(?:hooks|\.husky|bin)\/|(?:^|\/)\.(?:\w*rc|\w*profile|zshenv|envrc|bash_\w+)$/;
+export const SCRIPT_FILE = /\.(?:(?:ba|z|k|fi)?sh|command|ps1|bat|cmd|mk)$|(?:^|\/)(?:GNU)?[Mm]akefile$|(?:^|\/)[Jj]ustfile$|(?:^|\/)(?:hooks|\.husky|bin)\/|(?:^|\/)\.(?:\w*rc|\w*profile|zshenv|envrc|bash_\w+)$/;
 /** Options and settings that make a program that reads text run some. */
 const RUN_OPTION = /^(?:--(?:pre|exec|upload-pack|receive-pack|open-files-in-pager|ext-diff|compress-program)(?:=|$)|-O)/;
 const RUN_SETTING = /^(?:GIT_\w+|\w*EDITOR|\w*PAGER)=/;
@@ -92,7 +92,6 @@ function commandWords(words: string[]): string[] {
 
 function readsText([program = ':', ...args]: string[]): boolean {
   const name = posix.basename(program);
-  if (args.some((arg) => RUN_OPTION.test(arg))) return false;
   if (name !== 'git' && name !== 'gh') return READS_TEXT.test(name);
   while (args[0]?.startsWith('-')) {
     // `git -c alias.x='!npm publish' x` runs a command.
@@ -127,7 +126,9 @@ function read(src: string, depth: number): Read {
   let heredocs = 0;
   const endCommand = () => {
     const command = commandWords(words);
-    if (words.some((word) => RUN_SETTING.test(word) || SCRIPT_FILE.test(word.replace(/["'\\]/g, '')))) safe = false;
+    // `GIT_EDITOR="sh notes" git commit` can run a file saved earlier in the command.
+    if (words.some((word) => RUN_SETTING.test(word) || RUN_OPTION.test(word))) result.runs = true;
+    if (words.some((word) => SCRIPT_FILE.test(word.replace(/["'\\]/g, '')))) safe = false;
     if (command.length > 0 && !readsText(command)) {
       safe = false;
       result.runs ||= runsText(command);
