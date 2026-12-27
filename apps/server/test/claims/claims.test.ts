@@ -131,6 +131,19 @@ describe('claim and release', () => {
 });
 
 describe('who may see and end claims', () => {
+  it("never tells another team's dashboard, or lets its hooks take a claim over", async () => {
+    const elsewhere: LiveMessage[] = [];
+    const stop = t.bus.subscribe(otherTeam, (message) => elsewhere.push(message));
+    const answer = await claim(kasunToken, 'src/auth');
+    await open(nimalToken, 'n', 'src/auth/a.ts');
+    expect(live.map((m) => m.type)).toContain('claim_heard');
+    expect(elsewhere).toEqual([]);
+    stop();
+
+    await claimAnswered(outsiderToken, 'o', answer);
+    expect(await t.db.select({ sessionId: claims.sessionId }).from(claims)).toEqual([{ sessionId: null }]);
+  });
+
   it('never another team', async () => {
     await claim(kasunToken, 'src/auth');
     const { id } = (await list(nimal))[0]!;
