@@ -204,13 +204,13 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 **If Race Control is down:** by default, a hook that can't reach the server is a non-blocking error and the agent carries on (fail-open for availability). A team can choose fail-closed instead: the snippet generator adds `"onFailure": "block"` to the `PreToolUse` hook (Block on the Connect panel; Carry on is the default). The choice lives in the settings file the team commits, not on the server. Other events never block, so only tool calls stop. With Block, Claude Code blocks the tool call on a connection failure, a timeout or any answer that isn't 2xx. That includes a missing or revoked token (401), a payload the server can't read (400), the rate limit (429) and server errors, so a developer whose token isn't set can't run any tool until it is. Checked with Claude Code 2.1.310 (`claude -p` running `echo`): with Carry on and the server down, the command ran, and only a "SessionEnd hook … failed: connect ECONNREFUSED" line was printed. With Block, the call was blocked both with the server down and with no token. Claude was told `PreToolUse:Bash hook error: [<url>]: failed; blocking because onFailure is "block"` plus the cause (`connect ECONNREFUSED …` or `HTTP 401 from …`), and passed that on to the developer. Document this honestly. Race Control is a team safety net, not a security boundary.
 
 Starter rules seeded for every new team, in shadow mode (file edits means `Edit|MultiEdit|Write|NotebookEdit`):
-- Block file edits on `**/.env*`
+- Approve file edits on `**/.env*`, and allow `**/.env*.example`: example files hold no secrets and agents change them often. Both need to be live, or example files wait for a lead too
 - Block `Bash` matching `rm -* /`, `rm -* /?` and `rm -* / *` (deleting `/` with any options, `rm -rf /*`, and `/` followed by anything else). `?` stands for the star in `/*`, since a `*` in a pattern would match every full path
 - Block `Bash` matching `git push*-f*main*`, `git push*main* --force*`, `git push*main* -f*` and `git push* +*main` (force push to main, with the flag before or after the branch, or `+main`)
 - Approve file edits on `**/migrations/**`
 - Approve `Bash` matching `npm publish*` and `pnpm publish*`
 
-The simulator's Demo team enforces the `.env` and migration rules, so its race shows a blocked edit and a migration waiting for a lead.
+The simulator's Demo team enforces the migration rule and a `.env` rule that blocks instead of holding, so its race shows a blocked edit and a migration waiting for a lead.
 
 **Public demo:** `/demo` plays a recording of that race on the real Pit wall, over and over. The recording is the live messages the server sent while the simulator ran, once with the migration approved and once denied, so each visitor can answer it. It runs entirely in the browser: no account, no requests to the API and no public way into any team's data, which a shared demo team on the server would have needed. A server test records the race again and fails if the saved copy is out of date; `pnpm record:demo` updates it.
 
