@@ -45,6 +45,8 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 export const teams = pgTable('teams', {
   id: id(),
   name: text('name').notNull(),
+  // Whether agents can leave each other notes. Leads decide.
+  notesEnabled: boolean('notes_enabled').notNull().default(true),
   createdAt: createdAt(),
 });
 
@@ -225,6 +227,36 @@ export const approvals = pgTable(
       foreignColumns: [rules.teamId, rules.id],
     }).onDelete('cascade'),
     index('approvals_team_status_idx').on(t.teamId, t.status, t.requestedAt.desc()),
+  ],
+);
+
+// What agents tell each other (SPEC section 12). The only free text agents write that is stored: redacted
+// first, and gone after a day.
+export const notes = pgTable(
+  'notes',
+  {
+    id: id(),
+    teamId: uuid('team_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    // Which kind of agent wrote it, when it said so.
+    agent: agentEnum('agent'),
+    // The same repo names as events (see `sessions.repo_key`).
+    repoKey: text('repo_key').notNull(),
+    // Files or folders it's about, relative to the repo's top folder. Empty for the whole repo.
+    paths: text('paths').array().notNull(),
+    text: text('text').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    // Removing a member removes their notes.
+    foreignKey({
+      name: 'notes_membership_fk',
+      columns: [t.teamId, t.userId],
+      foreignColumns: [memberships.teamId, memberships.userId],
+    }).onDelete('cascade'),
+    index('notes_team_expires_idx').on(t.teamId, t.expiresAt),
+    index('notes_team_user_idx').on(t.teamId, t.userId),
   ],
 );
 
