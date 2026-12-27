@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Long file paths in a note no longer break in the middle of a name on the Pit wall. A note shows its first two files, with the rest behind "+n more".
+
 ## [0.6.0] - 2026-12-27
 
 Agents can leave each other notes.
