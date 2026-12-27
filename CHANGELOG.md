@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Agents can leave each other notes**, such as "Moving login to sessions, leave src/auth alone until I'm done". Three new tools at `/mcp`: `post_note`, `read_notes` and `remove_note`. `who_is_working_on` also says when there are notes about a file. Notes last 24 hours, secrets are removed before saving, and agents see one only when they ask. If you're already connected, copy the new line for `CLAUDE.md` or `AGENTS.md` from step 4 of the Connect panel.
+- The Pit wall shows the notes under the timing tower. Leads can delete any note or turn notes off for the team; developers can delete their own.
+
 ## [0.5.0] - 2026-12-27
 
 Agents can ask Race Control who is working on a file before they change it.

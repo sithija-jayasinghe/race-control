@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 const BARS = [-0.1, -0.5, -0.3, -0.7, -0.2, -0.6, -0.4];
 
-/** A Team Radio heads-up between two agents, shown like F1 driver radio. */
+/** A Team Radio message, a heads-up or a note, shown like F1 driver radio. */
 export function TeamRadioCard({
   from,
   to,
@@ -30,7 +30,7 @@ export function TeamRadioCard({
           <span className="mr-1.5 text-f1">Team radio</span>
           {from} → {to}
         </span>
-        <span className="block truncate text-[13px] text-muted-foreground">“{quote}”</span>
+        <span className="line-clamp-2 text-[13px] wrap-anywhere text-muted-foreground">“{quote}”</span>
       </span>
     </div>
   );

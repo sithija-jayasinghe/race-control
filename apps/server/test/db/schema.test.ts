@@ -30,6 +30,7 @@ describe('migration', () => {
       'invites',
       'login_tokens',
       'memberships',
+      'notes',
       'push_devices',
       'rules',
       'sessions',
@@ -147,6 +148,15 @@ describe('team isolation', () => {
     );
   });
 
+  it("rejects a note by someone who isn't in the team", async () => {
+    const alpha = await seedTeam(db, 'Alpha');
+    const beta = await seedTeam(db, 'Beta');
+    await expectPgError(
+      db.insert(schema.notes).values({ teamId: alpha.team.id, userId: beta.user.id, repoKey: 'local:api', paths: [], text: 'hi', expiresAt: new Date() }),
+      PG.foreignKeyViolation,
+    );
+  });
+
   it("deleting a team removes all of its data and none of another team's", async () => {
     const alpha = await seedTeam(db, 'Alpha');
     const beta = await seedTeam(db, 'Beta');
@@ -163,6 +173,7 @@ describe('team isolation', () => {
         eventId: t.event.id,
         ruleId: t.rule.id,
       });
+      await db.insert(schema.notes).values({ teamId: t.team.id, userId: t.user.id, repoKey: 'local:api', paths: [], text: 'hi', expiresAt: new Date() });
     }
 
     await db.delete(schema.teams).where(eq(schema.teams.id, alpha.team.id));
@@ -174,6 +185,7 @@ describe('team isolation', () => {
       schema.events,
       schema.rules,
       schema.approvals,
+      schema.notes,
     ] as const;
     for (const table of teamScoped) {
       expect(await db.$count(table, eq(table.teamId, alpha.team.id))).toBe(0);

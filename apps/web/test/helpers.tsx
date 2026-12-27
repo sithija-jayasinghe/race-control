@@ -5,6 +5,7 @@ import type {
   Invite,
   LiveEvent,
   Member,
+  Note,
   MeResponse,
   MyTeam,
   Role,
@@ -60,6 +61,8 @@ export function fakeServer(options: { signedIn?: boolean; teams?: MeResponse['te
     events: new Map<string, LiveEvent[]>(),
     rules: new Map<string, RuleWithStats[]>(),
     approvals: new Map<string, Approval[]>(),
+    notes: new Map<string, Note[]>(),
+    notesEnabled: true,
   };
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   const members = (teamId: string) => state.members.get(teamId) ?? [];
@@ -210,6 +213,27 @@ export function fakeServer(options: { signedIn?: boolean; teams?: MeResponse['te
         const allowRule =
           decision === 'approve' && alwaysAllow ? { id: '77777777-7777-4777-8777-777777777777', name: `Allow: ${approval.target}` } : null;
         return ok({ approval, allowRule });
+      },
+    ],
+    [
+      'GET',
+      /^\/teams\/([^/]+)\/notes$/,
+      (_, [teamId]) => ok({ enabled: state.notesEnabled, notes: state.notesEnabled ? (state.notes.get(teamId!) ?? []) : [] }),
+    ],
+    [
+      'PATCH',
+      /^\/teams\/([^/]+)\/notes$/,
+      (body) => {
+        state.notesEnabled = (body as { enabled: boolean }).enabled;
+        return ok();
+      },
+    ],
+    [
+      'DELETE',
+      /^\/teams\/([^/]+)\/notes\/([^/]+)$/,
+      (_, [teamId, noteId]) => {
+        state.notes.set(teamId!, (state.notes.get(teamId!) ?? []).filter((n) => n.id !== noteId));
+        return ok();
       },
     ],
     ['GET', /^\/setup\/hooks$/, () => ok({ hooksUrl: 'http://api.test/hooks', mcpUrl: 'http://api.test/mcp' })],
@@ -388,6 +412,24 @@ export function approval(overrides: Partial<Approval> = {}): Approval {
     expiresAt: new Date(requestedAt + 4 * 60_000).toISOString(),
     decidedAt: null,
     decidedBy: null,
+    ...overrides,
+  };
+}
+
+/** A note Nimal's agent left 4 minutes ago. */
+export function note(overrides: Partial<Note> = {}): Note {
+  const createdAt = Date.now() - 4 * 60_000;
+  return {
+    id: newId(),
+    userId: TEAMMATE.id,
+    userEmail: TEAMMATE.email,
+    userName: TEAMMATE.name,
+    agent: 'codex',
+    repoName: 'buildflow-api',
+    paths: ['src/auth'],
+    text: 'Moving login to sessions.',
+    createdAt: new Date(createdAt).toISOString(),
+    expiresAt: new Date(createdAt + 24 * 60 * 60_000).toISOString(),
     ...overrides,
   };
 }

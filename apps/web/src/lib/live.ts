@@ -4,6 +4,7 @@ import {
   type AgentSession,
   type LiveEvent,
   type LiveMessage,
+  type TeamNotes,
   type TeamRadio,
   type YellowFlag,
 } from '@race-control/shared';
@@ -12,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { approvalsKey, storeApproval } from '@/lib/approvals';
 import { meQueryKey } from '@/lib/auth';
 import { flagsKey, upsertFlag } from '@/lib/flags';
+import { addNote, notesKey } from '@/lib/notes';
 import { addRadio, radioKey } from '@/lib/radio';
 import { sessionsKey } from '@/lib/sessions';
 
@@ -29,7 +31,7 @@ function liveUrl(teamId: string): string {
   return `${scheme}://${window.location.host}/api/teams/${teamId}/live`;
 }
 
-/** Folds one live message into the cached sessions, feed, flags, Team Radio and approvals. */
+/** Folds one live message into the cached sessions, feed, flags, Team Radio, notes and approvals. */
 export function applyLiveMessage(queryClient: QueryClient, teamId: string, message: LiveMessage) {
   if (message.type === 'session') {
     queryClient.setQueryData<AgentSession[]>(sessionsKey(teamId), (old = []) =>
@@ -53,6 +55,12 @@ export function applyLiveMessage(queryClient: QueryClient, teamId: string, messa
     queryClient.setQueryData<YellowFlag[]>(flagsKey(teamId), (old = []) => upsertFlag(old, message.flag));
   } else if (message.type === 'radio') {
     queryClient.setQueryData<TeamRadio[]>(radioKey(teamId), (old = []) => addRadio(old, message.radio));
+  } else if (message.type === 'note') {
+    // Fetched again too: a list asked for just before may arrive without it.
+    queryClient.setQueryData<TeamNotes>(notesKey(teamId), (old) => addNote(old, message.note));
+    void queryClient.invalidateQueries({ queryKey: notesKey(teamId) });
+  } else if (message.type === 'notes_changed') {
+    void queryClient.invalidateQueries({ queryKey: notesKey(teamId) });
   } else if (message.type === 'approval') {
     storeApproval(queryClient, teamId, message.approval);
     // The session's timeline says who decided; fetch it again so it does.
@@ -64,8 +72,8 @@ export function applyLiveMessage(queryClient: QueryClient, teamId: string, messa
 
 /**
  * Keeps a WebSocket open to the team's live channel and folds every message into the query cache.
- * Reconnects with backoff (1 s, 2 s, 4 s… up to 30 s) and re-fetches sessions, events, flags and approvals after
- * reconnecting, so nothing that happened while offline is missed.
+ * Reconnects with backoff (1 s, 2 s, 4 s… up to 30 s) and re-fetches sessions, events, flags, approvals and
+ * notes after reconnecting, so nothing that happened while offline is missed.
  */
 export function useLiveTeam(teamId: string): LiveStatus {
   const queryClient = useQueryClient();
@@ -86,6 +94,7 @@ export function useLiveTeam(teamId: string): LiveStatus {
         void queryClient.invalidateQueries({ queryKey: eventsKey(teamId) });
         void queryClient.invalidateQueries({ queryKey: flagsKey(teamId) });
         void queryClient.invalidateQueries({ queryKey: approvalsKey(teamId) });
+        void queryClient.invalidateQueries({ queryKey: notesKey(teamId) });
       };
       socket.onmessage = (event: MessageEvent) => {
         let data: unknown;

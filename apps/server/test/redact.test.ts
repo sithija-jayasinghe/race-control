@@ -129,6 +129,11 @@ describe('recordToolCall', () => {
   });
 
   it('keeps only the name of MCP and unknown tools', () => {
+    expect(recordToolCall('mcp__race-control__post_note', { text: 'a note', paths: ['src'] }, cwd)).toEqual({
+      target: null,
+      summary: 'mcp__race-control__post_note',
+      input: {},
+    });
     expect(recordToolCall('mcp__github__create_issue', { title: 'x', body: 'secret' }, cwd)).toEqual({
       target: null,
       summary: 'mcp__github__create_issue',

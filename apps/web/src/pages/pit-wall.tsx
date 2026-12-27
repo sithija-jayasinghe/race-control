@@ -1,4 +1,4 @@
-import type { AgentSession } from '@race-control/shared';
+import type { AgentSession, TeamNotes } from '@race-control/shared';
 import { Check, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -6,7 +6,9 @@ import { AppShell } from '@/components/app-shell';
 import { LightsOut } from '@/components/lights-out';
 import { LiveBadge } from '@/components/live-badge';
 import { LiveTrack, PitLane, SessionsPanel, useTrack } from '@/components/live-track';
+import { NotesPanel, type NotesViewer } from '@/components/notes-panel';
 import { countByStatus } from '@/components/status-counts';
+import { useNotes } from '@/lib/notes';
 import { waitingApprovals } from '@/lib/approvals';
 import { useTokens } from '@/lib/tokens';
 import { cn } from '@/lib/utils';
@@ -43,8 +45,8 @@ function Step({
   );
 }
 
-/** Before any agent is on track: the steps to connect, and the team's past sessions. */
-function EmptyTrack({ sessions }: { sessions: AgentSession[] }) {
+/** Before any agent is on track: the steps to connect, and the team's notes and past sessions. */
+function EmptyTrack({ sessions, notes, now, viewer }: { sessions: AgentSession[]; notes?: TeamNotes; now: number; viewer: NotesViewer }) {
   const { me, team } = useTeamContext();
   const tokens = useTokens(team.id);
   const hasToken = (tokens.data ?? []).some((t) => t.userId === me.user.id);
@@ -61,6 +63,8 @@ function EmptyTrack({ sessions }: { sessions: AgentSession[] }) {
       </div>
 
       {!connected && <ConnectSteps hasToken={hasToken} teamId={team.id} />}
+
+      <NotesPanel teamId={team.id} data={notes} now={now} viewer={viewer} hideEmpty />
 
       {sessions.length > 0 && <SessionsPanel sessions={sessions} title="Recent sessions" />}
 
@@ -111,6 +115,8 @@ function ConnectSteps({ hasToken, teamId }: { hasToken: boolean; teamId: string 
 export function PitWallPage() {
   const { me, team, live } = useTeamContext();
   const { sessions, events, approvals, flags, now, model } = useTrack(team.id, { poll: live !== 'live' });
+  const notes = useNotes(team.id, { poll: live !== 'live' }).data;
+  const viewer = { userId: me.user.id, isLead: team.role === 'lead' };
   const onTrack = model.drivers.length > 0;
 
   return (
@@ -134,10 +140,12 @@ export function PitWallPage() {
             now={now}
             approvalShown={waitingApprovals(approvals).length > 0}
             teamId={team.id}
+            notes={notes}
+            viewer={viewer}
             connected={sessions.some((s) => s.userId === me.user.id)}
           />
         ) : (
-          <EmptyTrack sessions={sessions} />
+          <EmptyTrack sessions={sessions} notes={notes} now={now} viewer={viewer} />
         )}
         <PitLane approvals={approvals} teamId={team.id} canDecide={team.role === 'lead'} />
       </AppShell>

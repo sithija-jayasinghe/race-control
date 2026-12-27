@@ -5,6 +5,7 @@ import { repoFromRemote } from '../../lib/repo.ts';
 import { toPosixPath } from '../../lib/windows-paths.ts';
 import type { DevTokenAuth } from '../tokens/service.ts';
 import { recentEdits, YELLOW_FLAG_WINDOW_MS, type Edit } from '../flags/repo.ts';
+import { listNotes, notesEnabled } from '../notes/repo.ts';
 import { ago, agentName, radioName, radioPath } from '../radio/service.ts';
 import * as repo from './repo.ts';
 
@@ -23,7 +24,7 @@ const WINDOW_MINUTES = YELLOW_FLAG_WINDOW_MS / 60_000;
  */
 export function repoKeyFrom(value: string): string | null {
   const raw = value.trim();
-  if (/^[\w.~ -]+$/.test(raw)) return `local:${raw}`;
+  if (/^[\w.~ -]{1,200}$/.test(raw)) return `local:${raw}`;
   const url = /^[\w-]+(?:\.[\w-]+)+\//.test(raw) ? `https://${raw}` : raw;
   return repoFromRemote(url)?.key ?? null;
 }
@@ -57,6 +58,30 @@ function latestEdits(edits: Edit[]): (Edit & { target: string })[] {
   return [...latest.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
+/** The repo a tool call is about: the one it names, or the caller's own if they're active in exactly one. */
+export async function askedRepo(deps: Deps, auth: DevTokenAuth, named: string | undefined): Promise<string | ToolAnswer> {
+  if (named?.trim()) {
+    return repoKeyFrom(named) ?? { isError: true, text: '`repo` must be a git remote URL, or the folder name for a repo without a remote.' };
+  }
+  const active = await repo.activeRepoKeys(deps.db, auth.teamId, auth.userId, new Date(deps.now().getTime() - YELLOW_FLAG_WINDOW_MS));
+  if (active.length === 1) return active[0]!;
+  return { isError: true, text: "Which repo? Pass `repo`: the output of `git remote get-url upstream`, or `origin` if there's no upstream." };
+}
+
+export const BAD_PATH: ToolAnswer = { isError: true, text: "Paths must be relative to the repo's top folder, such as `src/auth`." };
+
+/** A repo as agents read it. */
+export const repoLabel = (repoKey: string) => `\`${radioPath(repoKey.replace(/^local:/, ''))}\``;
+
+/** Whether a note about `paths` matters for `path`: the same file or folder, one inside it, or one around it. */
+export const isAbout = (paths: string[], path: string) => paths.length === 0 || paths.some((p) => isIn(p, path) || isIn(path, p));
+
+/** Says that there are notes, never what they say: agents read them only by asking. */
+async function noteCount(deps: Deps, teamId: string, repoKey: string, path: string): Promise<number> {
+  if (!(await notesEnabled(deps.db, teamId))) return 0;
+  return (await listNotes(deps.db, teamId, deps.now(), repoKey)).filter((note) => isAbout(note.paths, path)).length;
+}
+
 /**
  * `who_is_working_on`: whose agents changed a file or folder inside the flag window. Built only from
  * stored metadata, like a Team Radio heads-up. The caller's own agents count too: one person can run
@@ -64,31 +89,23 @@ function latestEdits(edits: Edit[]): (Edit & { target: string })[] {
  */
 export async function whoIsWorkingOn(deps: Deps, auth: DevTokenAuth, ask: { path?: string; repo?: string }): Promise<ToolAnswer> {
   const now = deps.now();
-  let repoKey: string;
-  if (ask.repo?.trim()) {
-    const named = repoKeyFrom(ask.repo);
-    if (!named) return { isError: true, text: '`repo` must be a git remote URL, or the folder name for a repo without a remote.' };
-    repoKey = named;
-  } else {
-    const active = await repo.activeRepoKeys(deps.db, auth.teamId, auth.userId, new Date(now.getTime() - YELLOW_FLAG_WINDOW_MS));
-    if (active.length !== 1) {
-      return { isError: true, text: "Which repo? Pass `repo`: the output of `git remote get-url upstream`, or `origin` if there's no upstream." };
-    }
-    repoKey = active[0]!;
-  }
+  const repoKey = await askedRepo(deps, auth, ask.repo);
+  if (typeof repoKey !== 'string') return repoKey;
 
   const path = repoPath(ask.path ?? '', ask.path ? await repo.repoRoots(deps.db, auth.teamId, auth.userId, repoKey) : []);
-  if (path === null) return { isError: true, text: "`path` must be relative to the repo's top folder, such as `src/auth`." };
+  if (path === null) return BAD_PATH;
 
-  const name = `\`${radioPath(repoKey.replace(/^local:/, ''))}\``;
+  const name = repoLabel(repoKey);
   const place = path === '' ? name : `\`${radioPath(path)}\` in ${name}`;
+  const notes = await noteCount(deps, auth.teamId, repoKey, path);
+  const seeNotes = notes === 0 ? [] : [`There ${notes === 1 ? 'is 1 note' : `are ${notes} notes`} about it. Call read_notes to see ${notes === 1 ? 'it' : 'them'}.`];
   const edits = latestEdits(await recentEdits(deps.db, auth.teamId, now, { repoKey })).filter((edit) => isIn(edit.target, path));
 
   if (edits.length === 0) {
-    if (!(await repo.isKnownRepo(deps.db, auth.teamId, repoKey))) {
+    if (notes === 0 && !(await repo.isKnownRepo(deps.db, auth.teamId, repoKey))) {
       return { text: `Race Control has never seen an agent on this team in ${name}, so it can't tell. Check that \`repo\` is right.` };
     }
-    return { text: `No agent Race Control can see changed ${place} in the last ${WINDOW_MINUTES} minutes.` };
+    return { text: [`No agent Race Control can see changed ${place} in the last ${WINDOW_MINUTES} minutes.`, ...seeNotes].join('\n') };
   }
 
   const lines = edits.slice(0, MAX_LINES).map((edit) => {
@@ -97,5 +114,5 @@ export async function whoIsWorkingOn(deps: Deps, auth: DevTokenAuth, ask: { path
     return `- ${who} edited \`${radioPath(edit.target)}\` ${ago(edit.createdAt.toISOString(), now)}.`;
   });
   if (edits.length > MAX_LINES) lines.push(`- And ${edits.length - MAX_LINES} more. Ask about a smaller folder to see them.`);
-  return { text: [`Changes to ${place} in the last ${WINDOW_MINUTES} minutes, newest first:`, ...lines, 'They may not be in your copy yet.'].join('\n') };
+  return { text: [`Changes to ${place} in the last ${WINDOW_MINUTES} minutes, newest first:`, ...lines, 'They may not be in your copy yet.', ...seeNotes].join('\n') };
 }
