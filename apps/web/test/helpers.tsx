@@ -1,6 +1,7 @@
 import type {
   AgentSession,
   Approval,
+  Claim,
   DevToken,
   Invite,
   LiveEvent,
@@ -62,6 +63,7 @@ export function fakeServer(options: { signedIn?: boolean; teams?: MeResponse['te
     rules: new Map<string, RuleWithStats[]>(),
     approvals: new Map<string, Approval[]>(),
     notes: new Map<string, Note[]>(),
+    claims: new Map<string, Claim[]>(),
     notesEnabled: true,
   };
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
@@ -218,7 +220,12 @@ export function fakeServer(options: { signedIn?: boolean; teams?: MeResponse['te
     [
       'GET',
       /^\/teams\/([^/]+)\/notes$/,
-      (_, [teamId]) => ok({ enabled: state.notesEnabled, notes: state.notesEnabled ? (state.notes.get(teamId!) ?? []) : [] }),
+      (_, [teamId]) =>
+        ok({
+          enabled: state.notesEnabled,
+          notes: state.notesEnabled ? (state.notes.get(teamId!) ?? []) : [],
+          claims: state.notesEnabled ? (state.claims.get(teamId!) ?? []) : [],
+        }),
     ],
     [
       'PATCH',
@@ -233,6 +240,14 @@ export function fakeServer(options: { signedIn?: boolean; teams?: MeResponse['te
       /^\/teams\/([^/]+)\/notes\/([^/]+)$/,
       (_, [teamId, noteId]) => {
         state.notes.set(teamId!, (state.notes.get(teamId!) ?? []).filter((n) => n.id !== noteId));
+        return ok();
+      },
+    ],
+    [
+      'DELETE',
+      /^\/teams\/([^/]+)\/claims\/([^/]+)$/,
+      (_, [teamId, claimId]) => {
+        state.claims.set(teamId!, (state.claims.get(teamId!) ?? []).filter((c) => c.id !== claimId));
         return ok();
       },
     ],
@@ -430,6 +445,22 @@ export function note(overrides: Partial<Note> = {}): Note {
     text: 'Moving login to sessions.',
     createdAt: new Date(createdAt).toISOString(),
     expiresAt: new Date(createdAt + 24 * 60 * 60_000).toISOString(),
+    ...overrides,
+  };
+}
+
+/** Nimal's agent claimed a folder and has 1 h 42 min left. */
+export function claim(overrides: Partial<Claim> = {}): Claim {
+  return {
+    id: newId(),
+    userId: TEAMMATE.id,
+    userEmail: TEAMMATE.email,
+    userName: TEAMMATE.name,
+    agent: 'codex',
+    repoName: 'buildflow-api',
+    path: 'src/auth',
+    createdAt: new Date(Date.now() - 18 * 60_000).toISOString(),
+    expiresAt: new Date(Date.now() + 102 * 60_000).toISOString(),
     ...overrides,
   };
 }
