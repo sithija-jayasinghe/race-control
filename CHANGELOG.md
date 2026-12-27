@@ -5,14 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-**When you update:** commands already stored are cleaned the same way, once, when the new version starts. This can't be undone, and older commands are cut shorter than new ones.
+## [0.4.1] - 2026-12-27
+
+Scripts and notes written inside shell commands are no longer stored.
+
+**When you update:** text inside commands you already stored is removed too, once, when the new version starts. This can't be undone, and older commands are cut shorter than new ones.
 
 ### Changed
 - The Pit wall and timeline leave out the `cd …` a command starts with, so the useful part shows.
 - "Always allow this" isn't offered for a command that was shortened, because the rule would never match the real one.
 
 ### Security
-- **Text written inside a shell command is no longer stored or shown to the team.** Scripts, notes and file contents in a command now show as `[6 lines hidden]`. Rules still check the full command.
+- **Text written inside a shell command is no longer stored or shown to the team.** Scripts, notes and file contents in a command now show as `[6 lines hidden]`. Short one-line text, such as a commit message, stays. Rules still check the full command.
 - Home folders inside commands, their descriptions and errors show as `~`, so usernames stay private.
 
 ## [0.4.0] - 2026-12-26
@@ -116,7 +120,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.1.0...v0.2.0
