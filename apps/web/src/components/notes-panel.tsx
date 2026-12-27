@@ -93,7 +93,7 @@ function ClaimRow({ claim, now, onEnd }: { claim: Claim; now: number; onEnd?: ()
     <li className="flex gap-3 border-t border-white/5 px-4 py-3 first:border-t-0">
       <Author by={claim} />
       <span className="min-w-0 flex-1">
-        <span className="block font-mono text-xs">
+        <span className="block font-mono text-[11px]">
           <PathLine path={claim.path} />
         </span>
         <span aria-hidden="true" className="mt-2 mb-1 block h-[3px] rounded-full bg-white/10">
