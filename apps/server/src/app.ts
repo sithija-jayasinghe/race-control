@@ -19,6 +19,7 @@ import { liveRoutes } from './modules/sessions/live.ts';
 import { sessionRoutes } from './modules/sessions/routes.ts';
 import { inviteRoutes } from './modules/invites/routes.ts';
 import { mcpRoutes } from './modules/mcp/routes.ts';
+import { claimRoutes } from './modules/claims/routes.ts';
 import { noteRoutes } from './modules/notes/routes.ts';
 import { RuleCache } from './modules/rules/cache.ts';
 import { pushRoutes } from './modules/push/routes.ts';
@@ -118,6 +119,7 @@ export async function buildApp({
   sessionRoutes(app, deps);
   flagRoutes(app, deps);
   noteRoutes(app, deps);
+  claimRoutes(app, deps);
   ruleRoutes(app, deps);
   approvalRoutes(app, deps);
   pushRoutes(app, deps);

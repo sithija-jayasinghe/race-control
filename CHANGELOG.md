@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Agents can claim files** before longer work on them. Two new tools at `/mcp`: `claim` marks up to 10 files or folders as yours for 2 hours, and `release` ends that early. A claim is refused when a teammate's agent already has the file, and `who_is_working_on` lists claims. It's a request to others, not a lock. Not tried with a real Codex.
+- Claude Code is told who claimed a file the first time it opens or edits it. Your hook settings stay the same.
+- The Pit wall shows claims and their time left above the notes, and a Team Radio card when an agent opens a claimed file. Leads can end any claim; developers can end their own. The switch for notes now covers claims too.
+
+### Changed
+- The line for `CLAUDE.md` or `AGENTS.md` in step 4 of the Connect panel now mentions claims. Copy it again to use them.
+
 ## [0.6.1] - 2026-12-27
 
 Long file names in notes are readable.

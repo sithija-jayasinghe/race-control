@@ -20,7 +20,7 @@ import { Panel } from '@/components/panel';
 import { StatusFlag } from '@/components/status-flag';
 import { activeFlags, useFlags } from '@/lib/flags';
 import { eventsKey } from '@/lib/live';
-import { radioNames, useTeamRadio } from '@/lib/radio';
+import { radioNames, useClaimsHeard, useTeamRadio } from '@/lib/radio';
 import { sessionsKey, useSessionTimeline } from '@/lib/sessions';
 import { cn } from '@/lib/utils';
 import { duration } from '@/pages/sessions';
@@ -60,7 +60,7 @@ export function mergeLive(fetched: TimelineEvent[], live: LiveEvent[], sessionId
   return [...fetched, ...newer].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-function Step({ event, flagged, radio }: { event: TimelineEvent; flagged: boolean; radio: string[] | null }) {
+function Step({ event, flagged, radio, claimedBy }: { event: TimelineEvent; flagged: boolean; radio: string[] | null; claimedBy?: string }) {
   let Icon: LucideIcon = TOOL_ICONS[event.toolName ?? ''] ?? Wrench;
   let label = event.summary ?? event.type;
   let tone = '';
@@ -98,7 +98,7 @@ function Step({ event, flagged, radio }: { event: TimelineEvent; flagged: boolea
           {label}
           {flagged && <span className="broadcast ml-2 rounded bg-flag-yellow px-1 text-[10px] text-[#0b0c0f]">Yellow flag</span>}
           {missed.length > 0 && <span className="broadcast ml-2 rounded bg-foreground px-1 text-[10px] text-background">Track limits</span>}
-          {radio && <span className="broadcast ml-2 rounded bg-f1 px-1 text-[10px] text-white">Team radio</span>}
+          {(radio || claimedBy) && <span className="broadcast ml-2 rounded bg-f1 px-1 text-[10px] text-white">Team radio</span>}
         </span>
         {event.detail && <span className="block truncate font-mono text-[11px] text-muted-foreground">{event.detail}</span>}
         {missed.length > 0 && (
@@ -109,6 +109,11 @@ function Step({ event, flagged, radio }: { event: TimelineEvent; flagged: boolea
         {radio && (
           <span className="block truncate font-mono text-[11px] text-muted-foreground">
             Heads-up: {radioNames(radio)} edited {event.toolName === 'Bash' ? 'a file it writes' : 'this file'} recently
+          </span>
+        )}
+        {claimedBy && (
+          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+            Heads-up: {claimedBy} claimed {event.toolName === 'Bash' ? 'a file it writes' : 'this file'}
           </span>
         )}
       </span>
@@ -153,6 +158,7 @@ export function SessionPage() {
   const flags = useFlags(team.id).data ?? [];
   // Heads-ups that arrived live, for steps loaded before the timeline re-fetches.
   const liveRadio = useTeamRadio(team.id);
+  const claimsHeard = useClaimsHeard(team.id);
   const radioFor = (e: TimelineEvent) => {
     if (e.radio) return e.radio;
     const heard = liveRadio.find((r) => r.eventId === e.id);
@@ -201,7 +207,7 @@ export function SessionPage() {
               )}
               <ol aria-label="Timeline" className="py-2">
                 {events.map((event) => (
-                  <Step key={event.id} event={event} flagged={isFlagged(event)} radio={radioFor(event)} />
+                  <Step key={event.id} event={event} flagged={isFlagged(event)} radio={radioFor(event)} claimedBy={event.claimedBy ?? claimsHeard.find((h) => h.eventId === event.id)?.name} />
                 ))}
               </ol>
             </Panel>

@@ -45,7 +45,7 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 export const teams = pgTable('teams', {
   id: id(),
   name: text('name').notNull(),
-  // Whether agents can leave each other notes. Leads decide.
+  // Whether agents can leave each other notes and claim files. Leads decide.
   notesEnabled: boolean('notes_enabled').notNull().default(true),
   createdAt: createdAt(),
 });
@@ -257,6 +257,43 @@ export const notes = pgTable(
     }).onDelete('cascade'),
     index('notes_team_expires_idx').on(t.teamId, t.expiresAt),
     index('notes_team_user_idx').on(t.teamId, t.userId),
+  ],
+);
+
+// Files and folders agents marked as theirs for now (SPEC section 12). A warning to others, never a lock.
+export const claims = pgTable(
+  'claims',
+  {
+    id: id(),
+    teamId: uuid('team_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    // Which kind of agent made it, when it said so.
+    agent: agentEnum('agent'),
+    // The `claim` call that made or last renewed it. Its answer names it, which is how a hook tells whose it is.
+    callId: uuid('call_id').notNull(),
+    // The session that made it, once its hooks have said so. Agents without hooks never do.
+    sessionId: uuid('session_id'),
+    // The same repo names as events (see `sessions.repo_key`).
+    repoKey: text('repo_key').notNull(),
+    // Relative to the repo's top folder.
+    path: text('path').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    // Removing a member removes their claims.
+    foreignKey({
+      name: 'claims_membership_fk',
+      columns: [t.teamId, t.userId],
+      foreignColumns: [memberships.teamId, memberships.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'claims_session_fk',
+      columns: [t.teamId, t.sessionId],
+      foreignColumns: [sessions.teamId, sessions.id],
+    }).onDelete('cascade'),
+    uniqueIndex('claims_team_repo_path_key').on(t.teamId, t.repoKey, t.path),
+    index('claims_team_user_idx').on(t.teamId, t.userId),
   ],
 );
 

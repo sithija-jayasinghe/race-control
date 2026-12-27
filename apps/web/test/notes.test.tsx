@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { TEAM, USER, agentSession, fakeServer, note, renderApp } from './helpers.tsx';
+import { TEAM, USER, agentSession, claim, fakeServer, liveEvent, note, renderApp } from './helpers.tsx';
 import { FakeWebSocket } from './setup.ts';
 
 const panel = () => screen.findByRole('region', { name: 'Team radio' });
@@ -49,9 +49,9 @@ describe('notes on the Pit wall', () => {
     await waitFor(() => expect(screen.queryByText('Moving login to sessions.')).not.toBeInTheDocument());
     expect(screen.getByText('Second note')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes' }));
-    expect(await screen.findByText(/Notes are off/)).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes' }));
+    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes and claim files' }));
+    expect(await screen.findByText(/^Off\. /)).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes and claim files' }));
     expect(await screen.findByText('Second note')).toBeInTheDocument();
   });
 
@@ -97,9 +97,9 @@ describe('notes on the Pit wall', () => {
     server.state.notes.set(TEAM.id, [note()]);
     renderApp(`/t/${TEAM.id}`);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('switch', { name: 'Agents can leave notes' }));
-    expect(await screen.findByText(/Notes are off/)).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes' }));
+    await user.click(await screen.findByRole('switch', { name: 'Agents can leave notes and claim files' }));
+    expect(await screen.findByText(/^Off\. /)).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Agents can leave notes and claim files' }));
     expect(await screen.findByText('Moving login to sessions.')).toBeInTheDocument();
   });
 
@@ -122,5 +122,52 @@ describe('notes on the Pit wall', () => {
     server.state.notes.set(TEAM.id, []);
     act(() => socket.receive({ type: 'notes_changed' }));
     await waitFor(() => expect(screen.queryByText(/NIM → all/)).not.toBeInTheDocument());
+  });
+});
+
+describe('claims on the Pit wall', () => {
+  it('shows who has what and for how long, above the notes', async () => {
+    const server = pitWall();
+    server.state.notes.set(TEAM.id, [note()]);
+    server.state.claims.set(TEAM.id, [claim(), claim({ path: 'a.ts', agent: null, expiresAt: new Date(Date.now() - 1).toISOString() })]);
+    renderApp(`/t/${TEAM.id}`);
+
+    const rows = within(await panel()).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('NIMCDXsrc/authClaimed · 1 h 42 min left');
+  });
+
+  it('lets a lead end a claim, and a developer only their own', async () => {
+    const lead = pitWall();
+    lead.state.claims.set(TEAM.id, [claim()]);
+    const view = renderApp(`/t/${TEAM.id}`);
+    await userEvent.click(await screen.findByRole('button', { name: "End Nimal's claim on src/auth" }));
+    expect(await screen.findByText('Radio is quiet.')).toBeInTheDocument();
+    view.unmount();
+
+    const developer = pitWall({ role: 'developer' });
+    developer.state.claims.set(TEAM.id, [claim(), claim({ userId: USER.id, userName: 'Me', path: 'mine.ts' })]);
+    renderApp(`/t/${TEAM.id}`);
+    const buttons = within(await panel()).getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(["End Me's claim on mine.ts"]);
+  });
+
+  it('plays a card when an agent opens a claimed file, and tags its timeline', async () => {
+    const server = pitWall();
+    const [session] = server.state.sessions.get(TEAM.id)!;
+    const event = liveEvent({ sessionId: session!.id, summary: 'read src/auth/session.ts' });
+    server.state.events.set(TEAM.id, [event]);
+    const { router } = renderApp(`/t/${TEAM.id}`);
+    await panel();
+    await waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(0));
+    const socket = FakeWebSocket.latest();
+    act(() => socket.open());
+    const heard = { eventId: event.id, sessionId: session!.id, path: 'src/auth', name: 'Nimal', createdAt: new Date().toISOString() };
+    act(() => socket.receive({ type: 'claim_heard', heard }));
+
+    const card = await screen.findByText(/RC → LEA/);
+    expect(card.closest('[role="status"]')).toHaveTextContent('“Nimal claimed src/auth”');
+    await act(() => router.navigate(`/t/${TEAM.id}/sessions/${session!.id}`));
+    expect(await screen.findByText('Heads-up: Nimal claimed this file')).toBeInTheDocument();
   });
 });

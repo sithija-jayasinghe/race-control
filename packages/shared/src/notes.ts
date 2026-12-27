@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { claimSchema } from './claims.ts';
 import { agentSchema } from './enums.ts';
 import { teamParamsSchema } from './teams.ts';
 
@@ -24,8 +25,8 @@ export const noteSchema = z.object({
 });
 export type Note = z.infer<typeof noteSchema>;
 
-/** A team's current notes, newest first. None while a lead has them turned off. */
-export const teamNotesSchema = z.object({ enabled: z.boolean(), notes: z.array(noteSchema) });
+/** A team's current notes, newest first, and claims, latest to end first. None while a lead has them turned off. */
+export const teamNotesSchema = z.object({ enabled: z.boolean(), notes: z.array(noteSchema), claims: z.array(claimSchema) });
 export type TeamNotes = z.infer<typeof teamNotesSchema>;
 
 export const updateNotesRequestSchema = z.object({ enabled: z.boolean() });

@@ -14,7 +14,7 @@ import { approvalsKey, storeApproval } from '@/lib/approvals';
 import { meQueryKey } from '@/lib/auth';
 import { flagsKey, upsertFlag } from '@/lib/flags';
 import { addNote, notesKey } from '@/lib/notes';
-import { addRadio, radioKey } from '@/lib/radio';
+import { addRadio, radioKey, storeClaimHeard } from '@/lib/radio';
 import { sessionsKey } from '@/lib/sessions';
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
@@ -55,6 +55,8 @@ export function applyLiveMessage(queryClient: QueryClient, teamId: string, messa
     queryClient.setQueryData<YellowFlag[]>(flagsKey(teamId), (old = []) => upsertFlag(old, message.flag));
   } else if (message.type === 'radio') {
     queryClient.setQueryData<TeamRadio[]>(radioKey(teamId), (old = []) => addRadio(old, message.radio));
+  } else if (message.type === 'claim_heard') {
+    storeClaimHeard(queryClient, teamId, message.heard);
   } else if (message.type === 'note') {
     // Fetched again too: a list asked for just before may arrive without it.
     queryClient.setQueryData<TeamNotes>(notesKey(teamId), (old) => addNote(old, message.note));

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { approvalSchema } from './approvals.ts';
+import { claimHeardSchema } from './claims.ts';
 import { noteSchema } from './notes.ts';
 import { agentSchema, eventDecisionSchema, sessionStatusSchema } from './enums.ts';
 
@@ -102,9 +103,11 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('event'), event: liveEventSchema }),
   z.object({ type: z.literal('flag'), flag: yellowFlagSchema }),
   z.object({ type: z.literal('radio'), radio: teamRadioSchema }),
+  /** An agent was told that a file it opened is claimed. */
+  z.object({ type: z.literal('claim_heard'), heard: claimHeardSchema }),
   /** An agent left a note. */
   z.object({ type: z.literal('note'), note: noteSchema }),
-  /** A note was removed, or notes were turned on or off: ask for them again. */
+  /** Claims changed, a note was removed, or both were turned on or off: ask for them again. */
   z.object({ type: z.literal('notes_changed') }),
   /** An approval was requested, decided or expired. */
   z.object({ type: z.literal('approval'), approval: approvalSchema }),
@@ -116,6 +119,8 @@ export const timelineEventSchema = liveEventSchema.extend({
   detail: z.string().nullable(),
   /** Names of the people a Team Radio heads-up on this step was about, if it carried one. */
   radio: z.array(z.string()).nullable(),
+  /** Who had claimed the file, if this step carried that warning. */
+  claimedBy: z.string().optional(),
 });
 export type TimelineEvent = z.infer<typeof timelineEventSchema>;
 

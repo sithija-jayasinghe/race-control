@@ -12,7 +12,7 @@ type Deps = Pick<AppDeps, 'db' | 'now' | 'bus'>;
 
 /** Notes in one answer. An agent reads all of it. */
 const MAX_SHOWN = 20;
-const OFF: ToolAnswer = { isError: true, text: 'Notes are turned off for this team.' };
+export const OFF: ToolAnswer = { isError: true, text: 'Notes and claims are turned off for this team.' };
 
 /** Which agent is asking, from the name its MCP client gives. Null when it isn't one Race Control knows. */
 export function agentFrom(client: string | undefined): Agent | null {
@@ -21,8 +21,8 @@ export function agentFrom(client: string | undefined): Agent | null {
   return /codex/i.test(client) ? 'codex' : null;
 }
 
-/** The files or folders a note is about, as stored. Null if one is outside the repo; empty for all of it. */
-async function notePaths(deps: Deps, auth: DevTokenAuth, repoKey: string, paths: string[]): Promise<string[] | null> {
+/** The files or folders a note or claim is about, as stored. Null if one is outside the repo; empty for all of it. */
+export async function notePaths(deps: Deps, auth: DevTokenAuth, repoKey: string, paths: string[]): Promise<string[] | null> {
   if (paths.length === 0) return [];
   const roots = await repoRoots(deps.db, auth.teamId, auth.userId, repoKey);
   const clean: string[] = [];

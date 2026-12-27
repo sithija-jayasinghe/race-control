@@ -1,10 +1,13 @@
 import { posix } from 'node:path';
 import type { AppDeps } from '../../app.ts';
 import { displayPath } from '../../lib/redact.ts';
+import { isIn, overlaps } from '../../lib/repo-paths.ts';
 import { repoFromRemote } from '../../lib/repo.ts';
 import { toPosixPath } from '../../lib/windows-paths.ts';
 import type { DevTokenAuth } from '../tokens/service.ts';
 import { recentEdits, YELLOW_FLAG_WINDOW_MS, type Edit } from '../flags/repo.ts';
+import { listClaims } from '../claims/repo.ts';
+import { claimLine } from '../claims/service.ts';
 import { listNotes, notesEnabled } from '../notes/repo.ts';
 import { ago, agentName, radioName, radioPath } from '../radio/service.ts';
 import * as repo from './repo.ts';
@@ -44,8 +47,6 @@ export function repoPath(path: string, roots: string[]): string | null {
   return clean === '..' || clean.startsWith('../') ? null : clean;
 }
 
-const isIn = (target: string, path: string) => path === '' || target === path || target.startsWith(`${path}/`);
-
 /** The latest edit of each file by each person's kind of agent, newest first. */
 function latestEdits(edits: Edit[]): (Edit & { target: string })[] {
   const latest = new Map<string, Edit & { target: string }>();
@@ -74,7 +75,7 @@ export const BAD_PATH: ToolAnswer = { isError: true, text: "Paths must be relati
 export const repoLabel = (repoKey: string) => `\`${radioPath(repoKey.replace(/^local:/, ''))}\``;
 
 /** Whether a note about `paths` matters for `path`: the same file or folder, one inside it, or one around it. */
-export const isAbout = (paths: string[], path: string) => paths.length === 0 || paths.some((p) => isIn(p, path) || isIn(path, p));
+export const isAbout = (paths: string[], path: string) => paths.length === 0 || paths.some((p) => overlaps(p, path));
 
 /** Says that there are notes, never what they say: agents read them only by asking. */
 async function noteCount(deps: Deps, teamId: string, repoKey: string, path: string): Promise<number> {
@@ -83,7 +84,7 @@ async function noteCount(deps: Deps, teamId: string, repoKey: string, path: stri
 }
 
 /**
- * `who_is_working_on`: whose agents changed a file or folder inside the flag window. Built only from
+ * `who_is_working_on`: whose agents claimed a file or folder, or changed it inside the flag window. Built only from
  * stored metadata, like a Team Radio heads-up. The caller's own agents count too: one person can run
  * several, and an MCP call doesn't say which session it comes from.
  */
@@ -99,13 +100,17 @@ export async function whoIsWorkingOn(deps: Deps, auth: DevTokenAuth, ask: { path
   const place = path === '' ? name : `\`${radioPath(path)}\` in ${name}`;
   const notes = await noteCount(deps, auth.teamId, repoKey, path);
   const seeNotes = notes === 0 ? [] : [`There ${notes === 1 ? 'is 1 note' : `are ${notes} notes`} about it. Call read_notes to see ${notes === 1 ? 'it' : 'them'}.`];
+  const held = (await listClaims(deps.db, auth.teamId, now, repoKey)).filter((claim) => overlaps(claim.path, path));
+  const claims = held.slice(0, MAX_LINES).map((claim) => `- ${claimLine(claim, auth, now)}.`);
+  if (held.length > MAX_LINES) claims.push(`- And ${held.length - MAX_LINES} more claims.`);
+  const claimed = claims.length === 0 ? [] : ['Claimed for now, which asks others to leave it alone:', ...claims];
   const edits = latestEdits(await recentEdits(deps.db, auth.teamId, now, { repoKey })).filter((edit) => isIn(edit.target, path));
 
   if (edits.length === 0) {
-    if (notes === 0 && !(await repo.isKnownRepo(deps.db, auth.teamId, repoKey))) {
+    if (notes === 0 && held.length === 0 && !(await repo.isKnownRepo(deps.db, auth.teamId, repoKey))) {
       return { text: `Race Control has never seen an agent on this team in ${name}, so it can't tell. Check that \`repo\` is right.` };
     }
-    return { text: [`No agent Race Control can see changed ${place} in the last ${WINDOW_MINUTES} minutes.`, ...seeNotes].join('\n') };
+    return { text: [...claimed, `No agent Race Control can see changed ${place} in the last ${WINDOW_MINUTES} minutes.`, ...seeNotes].join('\n') };
   }
 
   const lines = edits.slice(0, MAX_LINES).map((edit) => {
@@ -114,5 +119,5 @@ export async function whoIsWorkingOn(deps: Deps, auth: DevTokenAuth, ask: { path
     return `- ${who} edited \`${radioPath(edit.target)}\` ${ago(edit.createdAt.toISOString(), now)}.`;
   });
   if (edits.length > MAX_LINES) lines.push(`- And ${edits.length - MAX_LINES} more. Ask about a smaller folder to see them.`);
-  return { text: [`Changes to ${place} in the last ${WINDOW_MINUTES} minutes, newest first:`, ...lines, 'They may not be in your copy yet.', ...seeNotes].join('\n') };
+  return { text: [...claimed, `Changes to ${place} in the last ${WINDOW_MINUTES} minutes, newest first:`, ...lines, 'They may not be in your copy yet.', ...seeNotes].join('\n') };
 }

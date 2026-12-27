@@ -47,7 +47,7 @@ describe('POST /mcp', () => {
 
   it('answers a current client', async () => {
     const tools = message(await current(t.app, token, 'tools/list')).result!.tools as { name: string; annotations: object }[];
-    expect(tools.map((tool) => tool.name)).toEqual(['who_is_working_on', 'read_notes', 'post_note', 'remove_note']);
+    expect(tools.map((tool) => tool.name)).toEqual(['who_is_working_on', 'read_notes', 'post_note', 'remove_note', 'claim', 'release']);
     expect(tools[0]).toMatchObject({ annotations: { readOnlyHint: true } });
 
     const result = message(await current(t.app, token, 'tools/call', ASK)).result as unknown as ToolResult;

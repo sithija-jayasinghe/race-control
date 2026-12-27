@@ -168,9 +168,9 @@ describe('notes', () => {
     expect((await kasun.request('PATCH', `/teams/${teamId}/notes`, { enabled: false })).statusCode).toBe(403);
     expect((await nimal.request('PATCH', `/teams/${teamId}/notes`, { enabled: false })).statusCode).toBe(204);
 
-    expect(await list(kasun)).toEqual({ enabled: false, notes: [] });
+    expect(await list(kasun)).toEqual({ enabled: false, notes: [], claims: [] });
     for (const name of ['read_notes', 'post_note']) {
-      expect(await tool(kasunToken, name, { text: 'x' })).toEqual({ text: 'Notes are turned off for this team.', isError: true });
+      expect(await tool(kasunToken, name, { text: 'x' })).toEqual({ text: 'Notes and claims are turned off for this team.', isError: true });
     }
     expect((await tool(nimalToken, 'who_is_working_on')).text).not.toContain('note');
     const [other] = await t.db.select().from(teams).where(eq(teams.id, otherTeam));

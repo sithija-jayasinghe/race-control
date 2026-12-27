@@ -1,4 +1,4 @@
-import type { AgentSession, Approval, LiveEvent, TeamNotes, TeamRadio, YellowFlag } from '@race-control/shared';
+import type { AgentSession, Approval, LiveEvent, TeamNotes, YellowFlag } from '@race-control/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ApprovalCard } from '@/components/approval-card';
@@ -11,7 +11,7 @@ import { TimingTower } from '@/components/timing-tower';
 import { TrackMap } from '@/components/track-map';
 import { useApprovals, waitingApprovals, type Decide } from '@/lib/approvals';
 import { activeFlags, overlapKey, useFlags } from '@/lib/flags';
-import { RADIO_SHOW_MS, radioQuote, useTeamRadio } from '@/lib/radio';
+import { RADIO_SHOW_MS, radioQuote, useClaimsHeard, useTeamRadio } from '@/lib/radio';
 import { useSessions, useTeamEvents } from '@/lib/sessions';
 import { timeAgo } from '@/lib/time';
 import { buildTrackModel, driverCodes, type TrackDriver, type TrackModel } from '@/lib/track-model';
@@ -158,16 +158,13 @@ function Banners({ banners }: { banners: Banner[] }) {
 
 type RadioCall = { id: string; at: number; from: string; to: string; quote: string };
 
-/** A heads-up: Race Control to the agent that heard it. */
-function headsUpCall(radio: TeamRadio, drivers: TrackDriver[], sessions: AgentSession[]): RadioCall {
-  const listener = sessions.find((s) => s.id === radio.sessionId);
-  const to =
-    drivers.find((d) => d.sessionId === radio.sessionId)?.code ??
-    (listener ? driverCodes([listener.userName ?? listener.userEmail])[0]! : 'Agent');
-  return { id: radio.eventId, at: Date.parse(radio.createdAt), from: 'RC', to, quote: radioQuote(radio) };
+/** Race Control to the agent in a session: the code it has on the tower, or would get. */
+function listenerCode(sessionId: string, drivers: TrackDriver[], sessions: AgentSession[]): string {
+  const session = sessions.find((s) => s.id === sessionId);
+  return drivers.find((d) => d.sessionId === sessionId)?.code ?? (session ? driverCodes([session.userName ?? session.userEmail])[0]! : 'Agent');
 }
 
-/** The latest Team Radio message, a heads-up or a note, for a few seconds. */
+/** The latest Team Radio message, a heads-up, a claimed file or a note, for a few seconds. */
 function RadioMessage({ call, className }: { call: RadioCall | undefined; className?: string }) {
   const [, setExpired] = useState<string>();
   const { id, at = 0 } = call ?? {};
@@ -258,7 +255,7 @@ export function LiveTrack({
   teamId: string;
   /** Whether the person watching has an agent of their own. */
   connected: boolean;
-  /** Notes between agents, and who's looking at them. The public demo has neither. */
+  /** Notes between agents and what they claimed, and who's looking at them. The public demo has neither. */
   notes?: TeamNotes;
   viewer?: NotesViewer;
   /** In the public demo: no links to pages that need an account. */
@@ -267,9 +264,23 @@ export function LiveTrack({
   const [selectedId, setSelectedId] = useState<string>();
   const selected = model.drivers.find((d) => d.id === selectedId);
   const [radio] = useTeamRadio(teamId);
+  const [claimHeard] = useClaimsHeard(teamId);
   const [note] = notes?.notes ?? [];
   const calls: RadioCall[] = [
-    ...(radio ? [headsUpCall(radio, model.drivers, sessions)] : []),
+    ...(radio
+      ? [{ id: radio.eventId, at: Date.parse(radio.createdAt), from: 'RC', to: listenerCode(radio.sessionId, model.drivers, sessions), quote: radioQuote(radio) }]
+      : []),
+    ...(claimHeard
+      ? [
+          {
+            id: claimHeard.eventId,
+            at: Date.parse(claimHeard.createdAt),
+            from: 'RC',
+            to: listenerCode(claimHeard.sessionId, model.drivers, sessions),
+            quote: `${claimHeard.name} claimed ${claimHeard.path}`,
+          },
+        ]
+      : []),
     ...(note ? [{ id: note.id, at: Date.parse(note.createdAt), from: noteCode(note), to: 'all', quote: note.text }] : []),
   ];
   const latestCall = calls.sort((a, b) => b.at - a.at)[0];
