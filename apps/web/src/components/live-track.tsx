@@ -1,8 +1,9 @@
-import type { AgentSession, Approval, LiveEvent, TeamRadio, YellowFlag } from '@race-control/shared';
+import type { AgentSession, Approval, LiveEvent, TeamNotes, TeamRadio, YellowFlag } from '@race-control/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ApprovalCard } from '@/components/approval-card';
 import { Panel } from '@/components/panel';
+import { NotesPanel, noteCode, type NotesViewer } from '@/components/notes-panel';
 import { RaceControlBanner } from '@/components/race-control-banner';
 import { StatusFlag } from '@/components/status-flag';
 import { TeamRadioCard } from '@/components/team-radio-card';
@@ -155,36 +156,33 @@ function Banners({ banners }: { banners: Banner[] }) {
   );
 }
 
-/** The latest Team Radio heads-up, from Race Control to the agent that heard it, for a few seconds. */
-function RadioMessage({
-  radio,
-  drivers,
-  sessions,
-  className,
-}: {
-  radio: TeamRadio | undefined;
-  drivers: TrackDriver[];
-  sessions: AgentSession[];
-  className?: string;
-}) {
-  const [, setExpired] = useState<string>();
-  useEffect(() => {
-    if (!radio) return;
-    // Re-render when it's due to go; the check below decides.
-    const id = setTimeout(() => setExpired(radio.eventId), Math.max(0, Date.parse(radio.createdAt) + RADIO_SHOW_MS - Date.now()));
-    return () => clearTimeout(id);
-  }, [radio]);
-  if (!radio || Date.parse(radio.createdAt) + RADIO_SHOW_MS <= Date.now()) return null;
+type RadioCall = { id: string; at: number; from: string; to: string; quote: string };
 
+/** A heads-up: Race Control to the agent that heard it. */
+function headsUpCall(radio: TeamRadio, drivers: TrackDriver[], sessions: AgentSession[]): RadioCall {
   const listener = sessions.find((s) => s.id === radio.sessionId);
   const to =
     drivers.find((d) => d.sessionId === radio.sessionId)?.code ??
     (listener ? driverCodes([listener.userName ?? listener.userEmail])[0]! : 'Agent');
+  return { id: radio.eventId, at: Date.parse(radio.createdAt), from: 'RC', to, quote: radioQuote(radio) };
+}
+
+/** The latest Team Radio message, a heads-up or a note, for a few seconds. */
+function RadioMessage({ call, className }: { call: RadioCall | undefined; className?: string }) {
+  const [, setExpired] = useState<string>();
+  const { id, at = 0 } = call ?? {};
+  useEffect(() => {
+    if (!id) return;
+    // Re-render when it's due to go; the check below decides.
+    const timer = setTimeout(() => setExpired(id), Math.max(0, at + RADIO_SHOW_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [id, at]);
+  if (!call || call.at + RADIO_SHOW_MS <= Date.now()) return null;
   return (
     <TeamRadioCard
-      from="RC"
-      to={to}
-      quote={radioQuote(radio)}
+      from={call.from}
+      to={call.to}
+      quote={call.quote}
       className={cn('fixed inset-x-3 bottom-20 z-20 mx-auto max-w-[360px] md:bottom-6', className)}
     />
   );
@@ -246,6 +244,8 @@ export function LiveTrack({
   approvalShown,
   teamId,
   connected,
+  notes,
+  viewer,
   demo = false,
 }: {
   model: TrackModel;
@@ -258,12 +258,21 @@ export function LiveTrack({
   teamId: string;
   /** Whether the person watching has an agent of their own. */
   connected: boolean;
+  /** Notes between agents, and who's looking at them. The public demo has neither. */
+  notes?: TeamNotes;
+  viewer?: NotesViewer;
   /** In the public demo: no links to pages that need an account. */
   demo?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string>();
   const selected = model.drivers.find((d) => d.id === selectedId);
   const [radio] = useTeamRadio(teamId);
+  const [note] = notes?.notes ?? [];
+  const calls: RadioCall[] = [
+    ...(radio ? [headsUpCall(radio, model.drivers, sessions)] : []),
+    ...(note ? [{ id: note.id, at: Date.parse(note.createdAt), from: noteCode(note), to: 'all', quote: note.text }] : []),
+  ];
+  const latestCall = calls.sort((a, b) => b.at - a.at)[0];
   const banners: Banner[] = [
     ...limitBanners(events, sessions, model.drivers, now),
     ...flags.map((flag) => ({
@@ -277,7 +286,8 @@ export function LiveTrack({
   return (
     <div data-track-pass-through="" className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <h1 className="sr-only">Pit wall</h1>
-      <div className="w-full shrink-0 space-y-2 md:w-[268px]">
+      {/* On phones its parts join the page, so notes come after the banners and the agents. */}
+      <div className="flex shrink-0 flex-col gap-2 max-md:contents md:w-[268px]">
         <TimingTower
           drivers={model.drivers}
           selectedId={selectedId}
@@ -291,6 +301,7 @@ export function LiveTrack({
             Connect your own agent →
           </Link>
         )}
+        {viewer && <NotesPanel teamId={teamId} data={notes} now={now} viewer={viewer} className="max-md:order-1" />}
       </div>
       <Banners banners={banners} />
       {selected && <DriverPanel driver={selected} events={events} teamId={teamId} demo={demo} onClose={() => setSelectedId(undefined)} />}
@@ -298,7 +309,7 @@ export function LiveTrack({
         <SessionsPanel sessions={sessions.filter((s) => s.status !== 'ended')} title="On track" />
       </div>
       <TrackMap model={model} selectedId={selectedId} onSelect={setSelectedId} />
-      <RadioMessage radio={radio} drivers={model.drivers} sessions={sessions} className={approvalShown ? 'max-xl:hidden' : undefined} />
+      <RadioMessage call={latestCall} className={approvalShown ? 'max-xl:hidden' : undefined} />
     </div>
   );
 }

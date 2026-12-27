@@ -25,7 +25,7 @@ export type Driver = {
   sectors: Sector[];
 };
 
-const AGENT_SHORT = { claude_code: 'CC', codex: 'CDX' } as const;
+export const AGENT_SHORT = { claude_code: 'CC', codex: 'CDX' } as const;
 const AGENT_NAME = { claude_code: 'Claude Code', codex: 'Codex' } as const;
 
 /** Drivers in race order: most laps first. */
