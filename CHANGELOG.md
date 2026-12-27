@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Agents can ask who is working on a file or folder before they change it. Race Control is now an MCP server at `/mcp`, with one tool, `who_is_working_on`, that says whose agents changed it in the last 30 minutes. The Connect panel has the settings for Claude Code and Codex. Codex can ask, but its own edits aren't seen yet, and it hasn't been tried with a real Codex.
+
 ### Changed
 - New teams start with "Env files need a lead" and "Example env files are fine" instead of "Never touch .env files", so agents can edit `.env.example` freely and a real `.env` waits for a lead. Both start in shadow; turn both on together. Existing teams keep their rules.
 
