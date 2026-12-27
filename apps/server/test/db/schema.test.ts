@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
@@ -25,6 +26,7 @@ describe('migration', () => {
       'approvals',
       'auth_identities',
       'auth_sessions',
+      'claims',
       'dev_tokens',
       'events',
       'invites',
@@ -157,6 +159,14 @@ describe('team isolation', () => {
     );
   });
 
+  it("rejects a claim that points at another team's member or session", async () => {
+    const alpha = await seedTeam(db, 'Alpha');
+    const beta = await seedTeam(db, 'Beta');
+    const values = { teamId: alpha.team.id, callId: randomUUID(), repoKey: 'local:api', path: 'src', expiresAt: new Date() };
+    await expectPgError(db.insert(schema.claims).values({ ...values, userId: beta.user.id }), PG.foreignKeyViolation);
+    await expectPgError(db.insert(schema.claims).values({ ...values, userId: alpha.user.id, sessionId: beta.session.id }), PG.foreignKeyViolation);
+  });
+
   it("deleting a team removes all of its data and none of another team's", async () => {
     const alpha = await seedTeam(db, 'Alpha');
     const beta = await seedTeam(db, 'Beta');
@@ -174,6 +184,7 @@ describe('team isolation', () => {
         ruleId: t.rule.id,
       });
       await db.insert(schema.notes).values({ teamId: t.team.id, userId: t.user.id, repoKey: 'local:api', paths: [], text: 'hi', expiresAt: new Date() });
+      await db.insert(schema.claims).values({ teamId: t.team.id, userId: t.user.id, sessionId: t.session.id, callId: randomUUID(), repoKey: 'local:api', path: 'src', expiresAt: new Date() });
     }
 
     await db.delete(schema.teams).where(eq(schema.teams.id, alpha.team.id));
@@ -186,6 +197,7 @@ describe('team isolation', () => {
       schema.rules,
       schema.approvals,
       schema.notes,
+      schema.claims,
     ] as const;
     for (const table of teamScoped) {
       expect(await db.$count(table, eq(table.teamId, alpha.team.id))).toBe(0);
