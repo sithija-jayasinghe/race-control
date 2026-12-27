@@ -2,6 +2,7 @@ import type { RuleAction, RuleTestResult, RuleWithStats } from '@race-control/sh
 import { FlagTriangleRight, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { SmallSwitch } from '@/components/small-switch';
 import { ApiError } from '@/lib/api';
 import { useAddStarterRules, useCreateRule, useRulePreview, useRules, useRuleTest, useUpdateRule } from '@/lib/rules';
 import { cn } from '@/lib/utils';
@@ -111,16 +112,11 @@ function ModeSwitch({ rule, teamId }: { rule: RuleWithStats; teamId: string }) {
 function OnSwitch({ rule, teamId }: { rule: RuleWithStats; teamId: string }) {
   const update = useUpdateRule(teamId);
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={rule.enabled}
-      aria-label={`${rule.name} on`}
+    <SmallSwitch
+      on={rule.enabled}
+      label={`${rule.name} on`}
       onClick={() => update.mutate({ ruleId: rule.id, enabled: !rule.enabled })}
-      className={cn('relative h-[18px] w-[30px] shrink-0 rounded-full transition-colors', rule.enabled ? 'bg-flag-green' : 'bg-white/15')}
-    >
-      <i className={cn('absolute top-0.5 size-3.5 rounded-full bg-white transition-[left]', rule.enabled ? 'left-[14px]' : 'left-0.5')} />
-    </button>
+    />
   );
 }
 
