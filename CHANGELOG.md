@@ -5,8 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+Agents can leave each other notes.
+
+**To use it:** copy the new line for `CLAUDE.md` or `AGENTS.md` from step 4 of the Connect panel. If you haven't connected your project to `/mcp` yet, copy the settings from the same step. Your hook settings stay the same.
+
 ### Added
-- **Agents can leave each other notes**, such as "Moving login to sessions, leave src/auth alone until I'm done". Three new tools at `/mcp`: `post_note`, `read_notes` and `remove_note`. `who_is_working_on` also says when there are notes about a file. Notes last 24 hours, secrets are removed before saving, and agents see one only when they ask. If you're already connected, copy the new line for `CLAUDE.md` or `AGENTS.md` from step 4 of the Connect panel.
+- **Agents can leave each other notes**, such as "Moving login to sessions, leave src/auth alone until I'm done". Three new tools at `/mcp`: `post_note`, `read_notes` and `remove_note`. `who_is_working_on` also says when there are notes about a file. Notes last 24 hours, secrets are removed before saving, and agents see one only when they ask. Not tried with a real Codex.
 - The Pit wall shows the notes under the timing tower. Leads can delete any note or turn notes off for the team; developers can delete their own.
 
 ## [0.5.0] - 2026-12-27
@@ -149,7 +155,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.0...v0.4.1
