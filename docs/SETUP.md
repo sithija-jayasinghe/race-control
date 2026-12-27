@@ -35,7 +35,7 @@ Sign in, create a token in **Settings**, add its `export RACE_CONTROL_TOKEN=…`
 
 ### Let agents ask who's working on what (optional)
 
-Step 4 of **Connect Claude Code** has a snippet for Claude Code (`.mcp.json`) and one for Codex (`~/.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask and to leave notes. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers, so Codex can ask but isn't seen yet.
+Step 4 of **Connect Claude Code** has a snippet for Claude Code (`.mcp.json`) and one for Codex (`~/.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask, claim files and leave notes. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers, so Codex can ask but isn't seen yet.
 
 ## Commands
 
