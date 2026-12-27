@@ -144,6 +144,23 @@ describe('connect Claude Code', () => {
     expect(screen.getByText(/Every tool call is blocked until it’s back/)).toHaveTextContent('Needs Claude Code 2.1.295 or later.');
   });
 
+  it('shows how Claude Code and Codex can ask about the team, without the token', async () => {
+    fakeServer({ signedIn: true });
+    openSettings();
+    const user = userEvent.setup();
+
+    const snippet = await screen.findByLabelText('Connection settings');
+    expect(snippet).toHaveTextContent('"url": "http://api.test/mcp"');
+    expect(snippet).toHaveTextContent('Bearer ${RACE_CONTROL_TOKEN}');
+    expect(screen.getByText('.mcp.json')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Codex' }));
+    expect(screen.getByText('~/.codex/config.toml')).toBeInTheDocument();
+    expect(screen.getByText('AGENTS.md')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy connection settings' }));
+    expect(await navigator.clipboard.readText()).toContain('bearer_token_env_var = "RACE_CONTROL_TOKEN"');
+  });
+
   it('confirms the connection once your agent has reported', async () => {
     const server = fakeServer({ signedIn: true });
     server.state.sessions.set(TEAM.id, [agentSession()]);
