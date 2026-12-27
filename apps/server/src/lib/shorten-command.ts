@@ -114,10 +114,10 @@ function hideText(src: string, depth: number): string {
   for (const span of long) edits.push({ ...span, text: hidden(text(span)) });
   for (const span of notes.scripts) edits.push({ ...span, text: hideText(text(span), depth + 1) });
   // Long text put together from short pieces: `'one '"two "three\ four`.
+  const others = [...long, ...notes.scripts];
   for (const { kind, at, end } of tokens) {
-    const word = src.slice(at, end);
-    const covered = [...long, ...notes.scripts].some(({ from, to }) => from >= at && to <= end);
-    if (kind === 'word' && word.length > MAX_QUOTE && /\s/.test(word) && !covered) edits.push({ from: at, to: end, text: hidden(word) });
+    if (kind !== 'word' || end - at <= MAX_QUOTE || !/\s/.test(src.slice(at, end))) continue;
+    if (!others.some(({ from, to }) => from >= at && to <= end)) edits.push({ from: at, to: end, text: hidden(src.slice(at, end)) });
   }
 
   let out = '';

@@ -69,9 +69,11 @@ describe('shortenCommand', () => {
 
   it('copes with deep nesting and huge commands', () => {
     expect(shortenCommand(`run ${'"$('.repeat(30_000)}${NOTE}`)).not.toContain(NOTE);
-    const started = performance.now();
-    shortenCommand(`${"echo 'a' | b; ".repeat(8000)}`);
-    expect(performance.now() - started).toBeLessThan(2000);
+    for (const command of ["echo 'a' | b; ".repeat(8000), '$(x) '.repeat(20_000), '`x` '.repeat(25_000), 'a <<A\n'.repeat(16_000)]) {
+      const started = performance.now();
+      shortenCommand(command);
+      expect(performance.now() - started).toBeLessThan(2000);
+    }
   });
 });
 
