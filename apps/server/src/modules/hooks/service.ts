@@ -15,6 +15,8 @@ import { agentPath, isWindowsPath, toPosixPath } from '../../lib/windows-paths.t
 import { editedFiles, findYellowFlags } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
+import { linkClaims } from '../claims/repo.ts';
+import { claimCallFrom, claimMessage, findClaimToHear } from '../claims/service.ts';
 import { findTeamRadio, radioMessage, radioName } from '../radio/service.ts';
 import { evaluateRules, rulesOnChanges, type Evaluation } from '../rules/match.ts';
 import { findSessionView, serializeSession } from '../sessions/repo.ts';
@@ -284,6 +286,14 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
         ? await findTeamRadio(tx, { teamId: auth.teamId, userId: auth.userId, sessionId, repoKey, targets, now })
         : null;
     if (radio) stored.payload.radio = { target: radio.target, about: radio.about.map((d) => ({ userId: d.userId, name: radioName(d) })) };
+    const claim =
+      toolCall && decision !== 'deny' && repoKey
+        ? await findClaimToHear(tx, { teamId: auth.teamId, sessionId, repoKey, targets, now })
+        : null;
+    if (claim) stored.payload.claim = { id: claim.id, name: radioName(claim) };
+    // The answer to a session's own `claim` call says which claims are its own.
+    const claimCall = event === 'PostToolUse' ? claimCallFrom(stored.toolName ?? undefined, (payload as HookPayload<'PostToolUse'>).tool_response) : null;
+    if (claimCall) await linkClaims(tx, auth.teamId, auth.userId, claimCall, sessionId);
     const eventId = await repo.insertEvent(tx, {
       teamId: auth.teamId,
       sessionId,
@@ -298,7 +308,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     });
     const approvalId =
       rule && decision === 'pending' ? await insertApproval(tx, { teamId: auth.teamId, sessionId, eventId, ruleId: rule.id, now }) : null;
-    return { sessionId, eventId, radio, approvalId };
+    return { sessionId, eventId, radio, claim, approvalId };
   });
 
   // Tell the team's dashboards, after the data is saved. Only redacted metadata goes out.
@@ -345,6 +355,16 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
       },
     });
     additionalContext = radioMessage(ids.radio.about, ids.radio.target, now);
+  }
+
+  if (ids.claim) {
+    const { claim } = ids;
+    deps.bus.publish(auth.teamId, {
+      type: 'claim_heard',
+      heard: { eventId: ids.eventId, sessionId: ids.sessionId, path: claim.path, name: radioName(claim), createdAt: now.toISOString() },
+    });
+    const message = claimMessage(claim, { userId: auth.userId, sessionId: ids.sessionId }, now);
+    additionalContext = additionalContext ? `${additionalContext}\n${message}` : message;
   }
 
   if (!rule || rule.action === 'allow') return { additionalContext };

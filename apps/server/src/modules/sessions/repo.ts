@@ -109,6 +109,12 @@ function radioFrom(payload: unknown): string[] | null {
   return radio.about.map((p) => p.name).filter((name): name is string => typeof name === 'string');
 }
 
+/** Who had claimed the file, from the name stored with the warning this step carried. */
+function claimedByFrom(payload: unknown): { claimedBy?: string } {
+  const name = ((payload ?? {}) as { claim?: { name?: unknown } }).claim?.name;
+  return typeof name === 'string' ? { claimedBy: name } : {};
+}
+
 /** The files a shell command on this step writes, and the rules it got past. */
 function filesFrom(payload: unknown): { writes?: string[]; missed?: MissedRule[] } {
   const { writes, missed } = (payload ?? {}) as { writes?: string[]; missed?: MissedRule[] };
@@ -137,6 +143,6 @@ export async function listSessionEvents(db: DbOrTx, teamId: string, sessionId: s
   const kept = rows.slice(0, limit).reverse();
   return {
     truncated,
-    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...filesFrom(payload) })),
+    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...claimedByFrom(payload), ...filesFrom(payload) })),
   };
 }
