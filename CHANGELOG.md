@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+Agents can ask Race Control who is working on a file before they change it.
+
+**To use it:** copy the settings from step 4 of the Connect panel into your project. It's optional, and your hook settings stay the same.
+
 ### Added
 - Agents can ask who is working on a file or folder before they change it. Race Control is now an MCP server at `/mcp`, with one tool, `who_is_working_on`, that says whose agents changed it in the last 30 minutes. The Connect panel has the settings for Claude Code and Codex. Codex can ask, but its own edits aren't seen yet, and it hasn't been tried with a real Codex.
 
@@ -139,7 +145,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.3.0...v0.4.0
