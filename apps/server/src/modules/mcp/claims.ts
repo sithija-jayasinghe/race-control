@@ -20,6 +20,11 @@ export async function claimTool(deps: Deps, auth: DevTokenAuth, agent: Agent | n
   if (paths === null) return BAD_PATH;
   if (paths.length === 0) return { isError: true, text: "You can't claim a whole repo. Name the files or folders you'll change." };
 
+  // Shortened or cleaned up to be shown, so it would never match the file.
+  if (paths.some((path) => path.startsWith('…')) || ask.paths.some((path) => /[\p{Cc}<>`]/u.test(path))) {
+    return { isError: true, text: 'That path is too long, or has characters a claim can\'t hold. Claim the folder around it.' };
+  }
+
   const result = await claimPaths(deps, { teamId: auth.teamId, userId: auth.userId, agent }, repoKey, paths);
   switch (result.state) {
     case 'off':

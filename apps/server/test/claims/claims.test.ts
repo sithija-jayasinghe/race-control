@@ -115,8 +115,8 @@ describe('claim and release', () => {
     await claim(nimalToken, 'more.ts');
   });
 
-  it('refuse a whole repo, a path outside it, and no path', async () => {
-    for (const paths of [['.'], ['src', '/'], ['../web'], []]) expect(await tool(kasunToken, 'claim', { paths })).toMatchObject({ isError: true });
+  it('refuse a whole repo, a path outside it, no path, and one that would never match', async () => {
+    for (const paths of [[`src/${'a'.repeat(250)}.ts`], ['src/<id>.ts'], ['.'], ['src', '/'], ['../web'], []]) expect(await tool(kasunToken, 'claim', { paths })).toMatchObject({ isError: true });
     expect(await list(nimal)).toEqual([]);
   });
 
