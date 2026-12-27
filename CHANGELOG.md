@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+**When you update:** commands already stored are cleaned the same way, once, when the new version starts. This can't be undone, and older commands are cut shorter than new ones.
+
+### Changed
+- The Pit wall and timeline leave out the `cd …` a command starts with, so the useful part shows.
+- "Always allow this" isn't offered for a command that was shortened, because the rule would never match the real one.
+
+### Security
+- **Text written inside a shell command is no longer stored or shown to the team.** Scripts, notes and file contents in a command now show as `[6 lines hidden]`. Rules still check the full command.
+- Home folders inside commands, their descriptions and errors show as `~`, so usernames stay private.
+
 ## [0.4.0] - 2026-12-26
 
 Anyone can now [watch a race](https://race-control.onrender.com/demo) on the real Pit wall without signing in.

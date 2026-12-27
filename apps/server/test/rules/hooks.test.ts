@@ -229,7 +229,7 @@ describe('file rules on shell commands', () => {
     const preview = (await lead.request('POST', `/teams/${teamId}/rules/preview`, { tool: 'Edit', pattern: 'db/**' })).json<RulePreview>();
 
     expect(result.shadowIds).toHaveLength(1);
-    expect(preview).toEqual({ count: 1, examples: ['echo x > db/migrations/1.sql'] });
+    expect(preview).toEqual({ count: 1, examples: ['echo [text hidden] > db/migrations/1.sql'] });
   });
 });
 

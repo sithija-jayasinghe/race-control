@@ -4,6 +4,7 @@ import {
   displayPath,
   errorHeadline,
   hideHome,
+  hideHomes,
   recordToolCall,
   redactSecrets,
   repoNameFromCwd,
@@ -148,5 +149,33 @@ describe('errorHeadline', () => {
     expect(errorHeadline('Exit code 1\nError: connect to postgres://u:hunter2@db failed')).toBe('Exit code 1');
     expect(errorHeadline('token=abc123def rejected\nmore')).toBe(`token=${R} rejected`);
     expect(errorHeadline(undefined)).toBeUndefined();
+  });
+});
+
+describe('hideHomes', () => {
+  it('hides every home folder in a command', () => {
+    expect(hideHomes('cd /Users/nimal/x && cp "/home/nimal p/a b" F=/Users/nimal; ls /Users/nimal\\ p/y')).toBe('cd ~/x && cp "~/a b" F=~; ls ~/y');
+    expect(hideHomes('cat C:\\Users\\nimal\\a /c/Users/nimal/b C:/Users/nimal/c')).toBe('cat ~\\a ~/b ~/c');
+    expect(hideHomes('ls ~/.claude/projects/-Users-nimal-projects-api')).toBe('ls ~/.claude/projects/-Users-~-projects-api');
+  });
+
+  it('leaves other paths and addresses alone', () => {
+    const text = 'curl https://example.com/home/nimal ./home/x /var/home/y src/Users/z';
+    expect(hideHomes(text)).toBe(text);
+  });
+});
+
+describe('a stored shell command', () => {
+  it('has no written text or home folder in any field', () => {
+    const command = `cd /Users/nimal/api && cat > n.md <<'E'\nPRIVATE\nE`;
+    const record = recordToolCall('Bash', { command, description: 'Write /Users/nimal/api/n.md' });
+    expect(JSON.stringify(record)).not.toMatch(/PRIVATE|nimal/);
+    expect(record.target).toBe("cd ~/api && cat > n.md <<'E'\n[1 line hidden]\nE");
+    expect(record.summary).toBe("bash cat > n.md <<'E' [1 line hidden] E");
+  });
+
+  it('is shortened before it is cut to size', () => {
+    const { target } = recordToolCall('Bash', { command: `cat > n.md <<'E'\n${'PRIVATE\n'.repeat(1000)}E\nnpm publish` });
+    expect(target).toBe("cat > n.md <<'E'\n[1000 lines hidden]\nE\nnpm publish");
   });
 });
