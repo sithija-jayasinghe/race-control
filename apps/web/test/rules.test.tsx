@@ -64,6 +64,18 @@ describe('Rules page', () => {
     expect(server.callsTo(`POST /teams/${TEAM.id}/rules/test`).at(-1)?.body).toEqual({ input: 'apps/api/.env' });
   });
 
+  it('says which rule holds a call for a lead', async () => {
+    const server = fakeServer({ signedIn: true });
+    const rules = starter();
+    server.state.rules.set(TEAM.id, rules);
+    server.on(`POST /teams/${TEAM.id}/rules/test`, () => ({ status: 200, body: { decision: 'ask', ruleId: rules[1]!.id, shadowIds: [] } }));
+    renderApp(`/t/${TEAM.id}/rules`);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Try a file path or command' }), 'db/migrations/1.sql');
+
+    expect((await screen.findByText(/Pit lane/)).closest('p')).toHaveTextContent(/^● Pit lane: held by Migrations need a lead$/);
+  });
+
   it('shows allow rules as GO, and says when one lets a call through', async () => {
     const server = fakeServer({ signedIn: true });
     const allow = rule({ name: 'Allow: db/migrations/0042_users.sql', pattern: 'db/migrations/0042_users.sql', action: 'allow', mode: 'enforce' });
