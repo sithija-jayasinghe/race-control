@@ -24,11 +24,17 @@ const GH_READS_TEXT = /^(?:pr|issue|release|api|run|repo|search)$/;
 /** What can come before a command. */
 const BEFORE = /^(?:[A-Za-z_]\w*=.*|sudo|command|builtin|time|then|else|elif|do|if|while|until|!|\{)$/s;
 /** Programs that could run text saved, piped or passed earlier in the same command. */
-const RUNS_TEXT = /^(?:(?:ba|z|da|k|c|tc|fi)?sh|eval|exec|ssh|su|doas|xargs|parallel|docker|podman|kubectl|crontab|chmod|make|just|expect|osascript)$/;
+const RUNS_TEXT = /^(?:(?:ba|z|da|k|c|tc|fi)?sh|pwsh|powershell|cmd|eval|exec|ssh|su|doas|xargs|parallel|docker|podman|kubectl|crontab|chmod|make|just|expect|osascript)$/;
 const RUNS_TEXT_FIRST = /^(?:\.|source|at|batch|trap|alias)$/;
 /** `$cmd`, or a program outside the usual folders, which may have been written a moment ago. */
 const UNKNOWN_PROGRAM = /^(?:\$|`|~|\/(?!(?:usr\/|opt\/homebrew\/)?(?:local\/)?s?bin\/))/;
 const WRAPPER = /^(?:env|nohup|timeout|nice|setsid|stdbuf|caffeinate)$/;
+
+/** Files that get run later, maybe by the next command: scripts, makefiles, git hooks and shell settings. */
+const SCRIPT_FILE = /\.(?:(?:ba|z|k|fi)?sh|command|ps1|bat|cmd|mk)$|(?:^|\/)(?:GNU)?[Mm]akefile$|(?:^|\/)[Jj]ustfile$|(?:^|\/)(?:hooks|\.husky|bin)\/|(?:^|\/)\.(?:\w*rc|\w*profile|zshenv|envrc|bash_\w+)$/;
+/** Options and settings that make a program that reads text run some. */
+const RUN_OPTION = /^(?:--(?:pre|exec|upload-pack|receive-pack|open-files-in-pager|ext-diff|compress-program)(?:=|$)|-O)/;
+const RUN_SETTING = /^(?:GIT_\w+|\w*EDITOR|\w*PAGER)=/;
 
 class NotSure extends Error {}
 
@@ -36,7 +42,7 @@ type Body = {
   text: string;
   /** Where it goes in the text without bodies. */
   at: number;
-  /** Whether `$(…)` in it runs. */
+  /** Whether `$(…)` in it runs, or it's a script that says what runs it. */
   runs: boolean;
 };
 
@@ -53,6 +59,8 @@ function takeBodies(src: string): { rest: string; bodies: Body[] } {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     keep(line);
+    // `cat <<E \` goes on after the line, so the body starts later.
+    if (/(?:^|[^\\])(?:\\\\)*\\$/.test(line) && line.search(HEREDOC) >= 0) throw new NotSure();
     for (const [start, dash, single, double, bare] of line.matchAll(HEREDOC)) {
       const tag = single ?? double ?? bare ?? '';
       const from = i + 1;
@@ -60,7 +68,7 @@ function takeBodies(src: string): { rest: string; bodies: Body[] } {
       while (to < lines.length && (dash ? lines[to]!.replace(/^\t+/, '') : lines[to]) !== tag) to++;
       if (to === lines.length) throw new NotSure();
       const text = lines.slice(from, to).join('\n');
-      bodies.push({ text, at: length, runs: !/['"\\]/.test(start) && /\$\(|`/.test(text) });
+      bodies.push({ text, at: length, runs: text.startsWith('#!') || (!/['"\\]/.test(start) && /\$\(|`/.test(text)) });
       keep(lines[to]!);
       i = to;
     }
@@ -84,6 +92,7 @@ function commandWords(words: string[]): string[] {
 
 function readsText([program = ':', ...args]: string[]): boolean {
   const name = posix.basename(program);
+  if (args.some((arg) => RUN_OPTION.test(arg))) return false;
   if (name !== 'git' && name !== 'gh') return READS_TEXT.test(name);
   while (args[0]?.startsWith('-')) {
     // `git -c alias.x='!npm publish' x` runs a command.
@@ -108,6 +117,9 @@ function read(src: string, depth: number): Read {
   // An open quote or bracket, or one the reader may have closed too late, could swallow a real command.
   if ([...notes.quotes, ...notes.scripts].some(({ to }) => to >= src.length)) throw new NotSure();
 
+  // `${X:-$(…)}`: not read, but it runs.
+  if (notes.skipped.some(({ from, to }) => /\$\(|`|[<>]\(/.test(src.slice(from, to).replace(/^\$\(\(/, '')))) throw new NotSure();
+
   const result: Read = { pipelines: [], quotes: notes.quotes, runs: false };
   let from = 0;
   let words: string[] = [];
@@ -115,6 +127,7 @@ function read(src: string, depth: number): Read {
   let heredocs = 0;
   const endCommand = () => {
     const command = commandWords(words);
+    if (words.some((word) => RUN_SETTING.test(word) || SCRIPT_FILE.test(word.replace(/["'\\]/g, '')))) safe = false;
     if (command.length > 0 && !readsText(command)) {
       safe = false;
       result.runs ||= runsText(command);
@@ -179,9 +192,11 @@ function split(src: string): string[] {
   let part = '';
   let room = MAX_TEXT;
   const finish = () => {
-    const text = part.trim().slice(0, room);
-    if (text) parts.push(text);
-    room -= text.length + 1;
+    const text = part.trim().slice(0, Math.max(0, room));
+    if (text) {
+      parts.push(text);
+      room -= text.length + 1;
+    }
     part = '';
   };
   const cut = (text: string) => {
