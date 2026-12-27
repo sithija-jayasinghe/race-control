@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Command rules no longer stop an agent for text that only mentions a command, such as a note or commit message with `npm publish` in it. Text that could be run, like a script sent to `bash` or `ssh`, is still checked.
+
 ## [0.4.1] - 2026-12-27
 
 Scripts and notes written inside shell commands are no longer stored.

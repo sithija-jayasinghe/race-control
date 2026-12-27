@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { commandParts, EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
+import { ruleParts, SCRIPT_FILE } from '../../lib/command-parts.ts';
 import type { ShellCommand } from '../../lib/shell-writes.ts';
 
 // Rule matching (SPEC section 5). Patterns are wildcards, never user-written regular expressions, and
@@ -116,8 +117,10 @@ function subjects(call: ToolCall): Subject[] {
     // `src/../.env` is still `.env`.
     return call.target === null ? [] : [{ text: posix.normalize(call.target), path: true, tools: [call.toolName] }];
   }
-  // As typed, whatever the reader made of it, and as the reader understood it.
-  const typed = call.command === null ? [] : commandParts(call.command);
+  // As typed, without text that nothing runs, and as the reader understood it.
+  // A script it writes can be run later (`cd .git/hooks && cat > pre-push`), so then all text counts.
+  const split = call.writes?.some((path) => SCRIPT_FILE.test(path)) ? commandParts : ruleParts;
+  const typed = call.command === null ? [] : split(call.command);
   const read = (call.commands ?? []).filter(({ text, outer }) => outer.length > 0 || !typed.includes(text));
   return [
     ...typed.map((text) => ({ text, path: false, tools: ['Bash'] })),
@@ -139,8 +142,10 @@ function allowed(rule: MatchableRule, subject: Subject): boolean {
   return covers(rule, subject) || (subject.outer ?? []).some((text) => covers(rule, { ...subject, text }));
 }
 
+const matches = (rule: MatchableRule, touched: Subject[]) => rule.enabled && touched.some((subject) => covers(rule, subject));
+
 export function ruleMatches(rule: MatchableRule, call: ToolCall): boolean {
-  return rule.enabled && subjects(call).some((subject) => covers(rule, subject));
+  return matches(rule, subjects(call));
 }
 
 export type Evaluation<R extends MatchableRule = MatchableRule> = {
@@ -166,7 +171,9 @@ const oldestFirst = (a: MatchableRule, b: MatchableRule) => a.createdAt.getTime(
  * A call held for files lists every file that needs a lead, the deciding rule's first: approving lets them all through.
  */
 export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCall): Evaluation<R> {
-  const matched = rules.filter((rule) => ruleMatches(rule, call)).sort(oldestFirst);
+  // Read once: a team can have 100 rules.
+  const touched = subjects(call);
+  const matched = rules.filter((rule) => matches(rule, touched)).sort(oldestFirst);
   const shadow = matched.filter((rule) => rule.mode === 'shadow');
   const enforced = matched.filter((rule) => rule.mode === 'enforce');
 
@@ -177,7 +184,7 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   const command = call.command?.trim();
   const wholeCallAllowed =
     call.toolName === 'Bash' && allows.some((rule) => toolMatches(rule.tool, 'Bash') && !/[*?]/.test(rule.pattern) && rule.pattern === command);
-  const uncovered = wholeCallAllowed ? [] : subjects(call).filter((subject) => !allows.some((rule) => allowed(rule, subject)));
+  const uncovered = wholeCallAllowed ? [] : touched.filter((subject) => !allows.some((rule) => allowed(rule, subject)));
   const approves = enforced.filter((rule) => rule.action === 'approve' && uncovered.some((subject) => covers(rule, subject)));
   const approve = approves[0];
   if (!approve) return { shadow, enforced: allows[0] };

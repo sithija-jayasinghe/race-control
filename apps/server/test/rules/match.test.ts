@@ -324,6 +324,40 @@ describe('commands the shell reader finds', () => {
   });
 });
 
+describe('text that only mentions a command', () => {
+  const publish = rule({ action: 'approve', tool: 'Bash', pattern: 'npm publish*' });
+  const push = rule({ tool: 'Bash', pattern: 'git push*-f*main*' });
+  const call = (command: string) => ({ toolName: 'Bash', target: command, command, commands: readShell(command).commands });
+
+  it("doesn't stop an agent, in a note or a commit message", () => {
+    const text = 'Then:\nnpm publish\ngit push -f origin main';
+    for (const command of [`cat > notes.md <<'E'\n${text}\nE`, `git commit -m "${text}"`]) {
+      expect(evaluateRules([publish, push], call(command)).enforced).toBeUndefined();
+    }
+  });
+
+  it('is read once, however many rules there are', () => {
+    const rules = Array.from({ length: 100 }, () => publish);
+    for (const command of ['$(x) '.repeat(20_000), "echo 'a;b' | cat; ".repeat(5000), 'cat <<A\nA\n'.repeat(10_000)]) {
+      const typed = { toolName: 'Bash', target: command, command };
+      const started = performance.now();
+      evaluateRules(rules, typed);
+      expect(performance.now() - started).toBeLessThan(2000);
+    }
+  });
+
+  it('counts when it goes to a script, wherever the command is', () => {
+    const command = "cd .git/hooks && cat > pre-push <<'E'\nnpm publish\nE";
+    expect(evaluateRules([publish], { ...call(command), writes: readShell(command).writes }).enforced).toBe(publish);
+  });
+
+  it('counts when something runs it, or next to a real command', () => {
+    expect(evaluateRules([publish], call('ssh host "cd app && npm publish"')).enforced).toBe(publish);
+    expect(evaluateRules([push], call("cat > x.sh <<'E'\ngit push -f origin main\nE\nbash x.sh")).enforced).toBe(push);
+    expect(evaluateRules([publish], call("cat > notes.md <<'E'\nit's done\nE\nnpm publish")).enforced).toBe(publish);
+  });
+});
+
 describe('files a shell command writes', () => {
   const shell = (command: string, ...writes: string[]) => ({ ...bash(command), writes });
   const migrations = () => rule({ tool: 'Edit|Write', pattern: '**/migrations/**', action: 'approve' });

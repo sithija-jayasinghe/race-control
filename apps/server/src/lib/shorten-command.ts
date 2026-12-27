@@ -21,7 +21,8 @@ const hidden = (text: string) => {
 };
 const isLong = (text: string) => text.length > MAX_QUOTE || text.includes('\n');
 
-const HEREDOC = /(?<!<)<<(-?)(?!<)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([^\s;&|<>()'"\\`]+))/g;
+/** Where a heredoc starts, with its tag. */
+export const HEREDOC = /(?<!<)<<(-?)(?!<)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([^\s;&|<>()'"\\`]+))/g;
 
 /**
  * Hides heredoc bodies. Works on lines rather than tokens, because a body can hold any quote or bracket and
@@ -132,7 +133,7 @@ function hideText(src: string, depth: number): string {
 }
 
 /** `$'it\'s'`: the shell reader doesn't follow the escaped quote, so what comes after can't be trusted. */
-const ESCAPED_QUOTE = /\$'(?:[^'\\]|\\[^'])*\\'/;
+export const ESCAPED_QUOTE = /\$'(?:[^'\\]|\\[^'])*\\'/;
 
 /** A command without the text written inside it. Never throws, and never falls back to the full command. */
 export function shortenCommand(command: string): string {
