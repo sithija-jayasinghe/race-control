@@ -122,13 +122,20 @@ export function commandParts(command: string): string[] {
 }
 
 /**
+ * A stored command that isn't the one that ran: text was hidden, or a home folder became `~`. Rules match the
+ * command as it ran, so a rule made from this one would never match. A `~` someone typed looks the same.
+ */
+const SHORTENED = /\[(?:text|\d+ lines?) hidden\]|(?:^|[^\w^@}~])~(?![\w~+-])|-(?:Users|home)-~/;
+
+/**
  * The pattern "Always allow this" would add for a held tool call: exactly that file or command, with no
- * wildcards. Null when nothing exact can be allowed: no target, a redacted secret, a `*` or `?` that would
+ * wildcards. Null when nothing exact can be allowed: no target, a redacted secret, a shortened command, a `*` or `?` that would
  * act as a wildcard, a chain of commands, or more than a rule can hold.
  */
 export function alwaysAllowPattern(call: { toolName: string | null; target: string | null }): string | null {
   const { target } = call;
   if (!target || target.includes('[REDACTED]') || /[*?]/.test(target)) return null;
+  if (call.toolName === 'Bash' && SHORTENED.test(target)) return null;
   if (call.toolName === 'Bash' && (commandParts(target).length !== 1 || commandParts(target)[0] !== target)) return null;
   return ruleInputSchema.shape.pattern.safeParse(target).data === target ? target : null;
 }
