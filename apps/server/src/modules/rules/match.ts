@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
-import { commandParts, EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
+import { EDIT_TOOLS, type RuleAction, type RuleMode } from '@race-control/shared';
+import { ruleParts } from '../../lib/command-parts.ts';
 import type { ShellCommand } from '../../lib/shell-writes.ts';
 
 // Rule matching (SPEC section 5). Patterns are wildcards, never user-written regular expressions, and
@@ -116,8 +117,8 @@ function subjects(call: ToolCall): Subject[] {
     // `src/../.env` is still `.env`.
     return call.target === null ? [] : [{ text: posix.normalize(call.target), path: true, tools: [call.toolName] }];
   }
-  // As typed, whatever the reader made of it, and as the reader understood it.
-  const typed = call.command === null ? [] : commandParts(call.command);
+  // As typed, without text that nothing runs, and as the reader understood it.
+  const typed = call.command === null ? [] : ruleParts(call.command);
   const read = (call.commands ?? []).filter(({ text, outer }) => outer.length > 0 || !typed.includes(text));
   return [
     ...typed.map((text) => ({ text, path: false, tools: ['Bash'] })),
