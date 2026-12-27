@@ -1,50 +1,7 @@
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTeamAs, createTestApp, signInAs, TEST_WEB_URL, type SignedInUser, type TestApp } from '../helpers/app.ts';
-
-type Rpc = { result?: Record<string, unknown>; error?: { code: number; message: string } };
-type ToolResult = { content: { text: string }[]; isError?: boolean };
-
-const CURRENT = '2026-07-28';
-const HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
-
-/** One message the way current clients send it: every request carries its version. */
-function current(app: FastifyInstance, token: string, method: string, params: Record<string, unknown> = {}) {
-  const meta = {
-    'io.modelcontextprotocol/protocolVersion': CURRENT,
-    'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
-    'io.modelcontextprotocol/clientCapabilities': {},
-  };
-  return app.inject({
-    method: 'POST',
-    url: '/mcp',
-    headers: {
-      ...HEADERS,
-      authorization: `Bearer ${token}`,
-      'mcp-protocol-version': CURRENT,
-      'mcp-method': method,
-      ...(typeof params.name === 'string' ? { 'mcp-name': params.name } : {}),
-    },
-    payload: { jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } },
-  });
-}
-
-/** One message the way clients from 2025 send it, after `initialize`. */
-function older(app: FastifyInstance, token: string, method: string, params: Record<string, unknown> = {}) {
-  return app.inject({
-    method: 'POST',
-    url: '/mcp',
-    headers: { ...HEADERS, authorization: `Bearer ${token}`, 'mcp-protocol-version': '2025-06-18' },
-    payload: { jsonrpc: '2.0', id: 1, method, params },
-  });
-}
-
-/** The JSON-RPC message in a reply, which older clients may get as a one-event stream. */
-function message(response: LightMyRequestResponse): Rpc {
-  const isStream = String(response.headers['content-type']).startsWith('text/event-stream');
-  return JSON.parse(isStream ? /^data: (.*)$/m.exec(response.body)![1]! : response.body) as Rpc;
-}
+import { MCP_HEADERS as HEADERS, mcpCurrent as current, mcpMessage as message, mcpOlder as older, type ToolResult } from '../helpers/mcp.ts';
 
 const ASK = { name: 'who_is_working_on', arguments: { repo: 'api', path: 'src' } };
 
@@ -90,7 +47,8 @@ describe('POST /mcp', () => {
 
   it('answers a current client', async () => {
     const tools = message(await current(t.app, token, 'tools/list')).result!.tools as { name: string; annotations: object }[];
-    expect(tools).toMatchObject([{ name: 'who_is_working_on', annotations: { readOnlyHint: true } }]);
+    expect(tools.map((tool) => tool.name)).toEqual(['who_is_working_on', 'read_notes', 'post_note', 'remove_note']);
+    expect(tools[0]).toMatchObject({ annotations: { readOnlyHint: true } });
 
     const result = message(await current(t.app, token, 'tools/call', ASK)).result as unknown as ToolResult;
     expect(result.content[0]!.text).toContain('edited `src/a.ts`');

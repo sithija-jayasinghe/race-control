@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import type { AppDeps } from '../../app.ts';
 import { safeErrorForLog } from '../../lib/errors.ts';
 import { requireDevToken, tokenRateLimitKey } from '../../plugins/dev-token-auth.ts';
+import { agentFrom } from './notes.ts';
 import { answerMcp } from './server.ts';
 
 /** Questions and answers are short. */
@@ -14,6 +16,16 @@ function toWebRequest(request: FastifyRequest): Request {
     if (typeof value === 'string' && (name === 'accept' || name === 'content-type' || name.startsWith('mcp-'))) headers.set(name, value);
   }
   return new Request('http://race-control/mcp', { method: 'POST', headers, body: JSON.stringify(request.body) });
+}
+
+const clientSchema = z.object({
+  params: z.object({ _meta: z.object({ 'io.modelcontextprotocol/clientInfo': z.object({ name: z.string().max(200) }) }) }),
+});
+
+/** What the client calls itself: in every message on the current protocol, else in its User-Agent. */
+function clientName(request: FastifyRequest): string | undefined {
+  const parsed = clientSchema.safeParse(request.body);
+  return parsed.success ? parsed.data.params._meta['io.modelcontextprotocol/clientInfo'].name : request.headers['user-agent'];
 }
 
 /**
@@ -41,7 +53,7 @@ export function mcpRoutes(app: FastifyInstance, deps: AppDeps) {
       // Older clients try GET for a stream and DELETE to end a session. Race Control has neither.
       if (request.method !== 'POST') return reply.code(405).header('allow', 'POST').send({ error: 'method_not_allowed' });
 
-      const answer = await answerMcp(deps, request.devAuth!, toWebRequest(request), (error) => {
+      const answer = await answerMcp(deps, { auth: request.devAuth!, agent: agentFrom(clientName(request)) }, toWebRequest(request), (error) => {
         request.log.warn({ err: safeErrorForLog(error) }, 'mcp request failed');
       });
       const type = answer.headers.get('content-type');
