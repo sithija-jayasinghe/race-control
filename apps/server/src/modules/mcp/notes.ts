@@ -5,7 +5,7 @@ import { listNotes, notesEnabled, type NoteRow } from '../notes/repo.ts';
 import { MAX_NOTES_PER_PERSON, postNote, removeNote } from '../notes/service.ts';
 import { ago, agentName, radioName, radioPath } from '../radio/service.ts';
 import type { DevTokenAuth } from '../tokens/service.ts';
-import { repoRoots } from './repo.ts';
+import { isKnownRepo, repoRoots } from './repo.ts';
 import { askedRepo, BAD_PATH, isAbout, repoLabel, repoPath, type ToolAnswer } from './service.ts';
 
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus'>;
@@ -55,7 +55,9 @@ export async function postNoteTool(
   if (note === 'too_many') {
     return { isError: true, text: `Your developer's agents already have ${MAX_NOTES_PER_PERSON} notes up. Remove one with remove_note first.` };
   }
-  return { text: `Note left${aboutPaths(paths)} in ${repoLabel(repoKey)} for 24 hours. When it's no longer true, call remove_note with id ${note.id}.` };
+  const left = `Note left${aboutPaths(paths)} in ${repoLabel(repoKey)} for 24 hours. When it's no longer true, call remove_note with id ${note.id}.`;
+  if (await isKnownRepo(deps.db, auth.teamId, repoKey)) return { text: left };
+  return { text: `${left} Race Control hasn't seen an agent on this team in that repo yet, so check that \`repo\` is right.` };
 }
 
 function noteLine(note: NoteRow, auth: DevTokenAuth, now: Date): string {
