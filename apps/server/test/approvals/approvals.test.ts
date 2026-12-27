@@ -274,7 +274,7 @@ describe('Always allow this', () => {
 
     await decide(id, 'approve', lead, true);
     await held;
-    expect((await teamRules()).filter((r) => r.action === 'allow')).toHaveLength(1);
+    expect((await teamRules()).filter((r) => r.action === 'allow' && r.mode === 'enforce')).toHaveLength(1);
     expect(await otherRules()).toBe(before);
   });
 });

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
 import { addMember, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
+import { stopEnvFiles } from '../helpers/rules.ts';
 
 const MIGRATION = 'db/migrations/0042.sql';
 
@@ -47,6 +48,7 @@ beforeEach(async () => {
   devToken = await tokenFor(dev);
   live = [];
   t.bus.subscribe(teamId, (m) => live.push(m));
+  await stopEnvFiles(t);
   await t.db.update(schema.rules).set({ mode: 'enforce' }).where(eq(schema.rules.teamId, teamId));
 });
 
@@ -56,7 +58,7 @@ afterEach(async () => {
 
 describe('edits that never happened', () => {
   it('raise no flag and no heads-up when a rule blocks them', async () => {
-    await toolCall(leadToken, 'Edit', '.env');
+    expect((await toolCall(leadToken, 'Edit', '.env')).body).toContain('Blocked by team rule');
     await toolCall(devToken, 'Edit', '.env');
     expect(await flags()).toEqual([]);
     expect((await toolCall(devToken, 'Read', '.env')).body).toBe('');

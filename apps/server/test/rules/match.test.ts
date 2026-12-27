@@ -102,7 +102,7 @@ describe('ruleMatches', () => {
   });
 
   it('normalises paths, so .. and ./ cannot hide a file', () => {
-    const env = starter('Never touch .env files');
+    const env = starter('Env files need a lead');
     expect(ruleMatches(env, edit('src/../.env'))).toBe(true);
     expect(ruleMatches(env, edit('./config/./.env'))).toBe(true);
   });
@@ -169,9 +169,28 @@ describe('ruleMatches', () => {
     expect(evaluateRules(rules, { ...bash(command), ...readShell(command) }).enforced?.action).toBe(held ? 'approve' : undefined);
   });
 
+  it.each([
+    ['.env', 'approve'],
+    ['apps/api/.env.local', 'approve'],
+    ['.env.example/../.env', 'approve'],
+    ['.env.example', 'allow'],
+    ['apps/web/.env.production.example', 'allow'],
+  ])('env files: an edit of %s ends in %s', (file, action) => {
+    expect(evaluateRules(STARTER_RULES.map((r) => rule({ ...r })), edit(file)).enforced?.action).toBe(action);
+  });
+
+  it.each([
+    ['cp .env.example .env', 'approve'],
+    ['echo A=1 > .env.example && echo B=2 >> .env', 'approve'],
+    ['echo A=1 >> .env.example', 'allow'],
+    ['source .env && pnpm dev', undefined],
+  ])('env files: %s ends in %s', (command, action) => {
+    expect(evaluateRules(STARTER_RULES.map((r) => rule({ ...r })), { ...bash(command), ...readShell(command) }).enforced?.action).toBe(action);
+  });
+
   it('catches what each starter rule is for, and not its near misses', () => {
-    expect(ruleMatches(starter('Never touch .env files'), edit('apps/api/.env.production', 'MultiEdit'))).toBe(true);
-    expect(ruleMatches(starter('Never touch .env files'), edit('.env', 'Read'))).toBe(false);
+    expect(ruleMatches(starter('Env files need a lead'), edit('apps/api/.env.production', 'MultiEdit'))).toBe(true);
+    expect(ruleMatches(starter('Env files need a lead'), edit('.env', 'Read'))).toBe(false);
     expect(ruleMatches(starter('No rm -rf /'), bash('sudo true; rm -rf /'))).toBe(true);
     expect(ruleMatches(starter('No rm -rf /'), bash('rm -rf /tmp/build'))).toBe(false);
     expect(ruleMatches(starter('No force push to main'), bash('git push --force origin main'))).toBe(true);
@@ -365,7 +384,7 @@ describe('files a shell command writes', () => {
   it('are covered by rules on any edit tool', () => {
     const call = shell('echo A=1 > .env', '.env');
 
-    expect(ruleMatches(starter('Never touch .env files'), call)).toBe(true);
+    expect(ruleMatches(starter('Env files need a lead'), call)).toBe(true);
     expect(ruleMatches(rule({ tool: 'Write', pattern: '.env' }), call)).toBe(true);
     expect(ruleMatches(rule({ tool: '*', pattern: '**/.env' }), call)).toBe(true);
     expect(ruleMatches(rule({ tool: 'Read', pattern: '.env' }), call)).toBe(false);
@@ -378,7 +397,7 @@ describe('files a shell command writes', () => {
   });
 
   it('let a block win over an allowed command', () => {
-    const block = starter('Never touch .env files');
+    const block = rule({ tool: 'Edit|Write', pattern: '**/.env*' });
     const allow = rule({ tool: 'Bash', pattern: 'echo A=1 > .env', action: 'allow' });
 
     expect(evaluateRules([allow, block], shell('echo A=1 > .env', '.env')).enforced).toBe(block);

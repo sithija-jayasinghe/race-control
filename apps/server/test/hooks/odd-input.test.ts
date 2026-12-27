@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.ts';
 import { createTeamAs, createTestApp, signInAs, type TestApp } from '../helpers/app.ts';
+import { stopEnvFiles } from '../helpers/rules.ts';
 
 let t: TestApp;
 let token: string;
@@ -20,6 +21,7 @@ beforeEach(async () => {
   const lead = await signInAs(t, 'lead@example.test');
   const teamId = await createTeamAs(lead, 'BuildFlow');
   token = (await lead.request('POST', `/teams/${teamId}/tokens`, { label: 'laptop' })).json<{ token: string }>().token;
+  await stopEnvFiles(t);
   await t.db.update(schema.rules).set({ mode: 'enforce' }).where(eq(schema.rules.teamId, teamId));
 });
 

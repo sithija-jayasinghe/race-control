@@ -64,12 +64,12 @@ describe('GET /teams/:teamId/rules', () => {
     await editFile('.env');
     await editFile('apps/.env.local');
     t.clock.advance(6 * 24 * 60 * 60 * 1000);
-    await t.db.update(schema.rules).set({ mode: 'enforce' }).where(eq(schema.rules.name, 'Never touch .env files'));
+    await t.db.update(schema.rules).set({ mode: 'enforce' }).where(eq(schema.rules.name, 'Env files need a lead'));
     t.clock.advance(60_000);
     await editFile('.env');
 
     // The first edit is 8 days old and out of the window; the next two are just over 6 days old.
-    expect((await ruleNamed('Never touch .env files')).matches).toEqual([2, 0, 0, 0, 0, 0, 1]);
+    expect((await ruleNamed('Env files need a lead')).matches).toEqual([2, 0, 0, 0, 0, 0, 1]);
   });
 
   it('is invisible to other teams, and needs a login', async () => {
@@ -119,11 +119,11 @@ describe('POST /teams/:teamId/rules', () => {
 describe('PATCH /teams/:teamId/rules/:ruleId', () => {
   it('turns a rule live, and the hook uses it straight away', async () => {
     await editFile('.env');
-    const rule = await ruleNamed('Never touch .env files');
+    const rule = await ruleNamed('Env files need a lead');
 
-    const response = await lead.request('PATCH', `/teams/${teamId}/rules/${rule.id}`, { mode: 'enforce' });
+    const response = await lead.request('PATCH', `/teams/${teamId}/rules/${rule.id}`, { mode: 'enforce', action: 'block' });
 
-    expect(response.json<Rule>()).toMatchObject({ mode: 'enforce' });
+    expect(response.json<Rule>()).toMatchObject({ mode: 'enforce', action: 'block' });
     expect((await editFile('.env')).json()).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
   });
 
@@ -162,17 +162,17 @@ describe('POST /teams/:teamId/rules/test', () => {
   const test = async (input: string, user = dev) => (await user.request('POST', `/teams/${teamId}/rules/test`, { input })).json<RuleTestResult>();
 
   it('says what would happen to an edit of a file, or a command', async () => {
-    const env = await ruleNamed('Never touch .env files');
+    const env = await ruleNamed('Env files need a lead');
     const publish = await ruleNamed('Publishing needs a lead');
     await lead.request('PATCH', `/teams/${teamId}/rules/${env.id}`, { mode: 'enforce' });
 
-    expect(await test('apps/api/.env.local')).toEqual({ decision: 'deny', ruleId: env.id, shadowIds: [] });
+    expect(await test('apps/api/.env.local')).toEqual({ decision: 'ask', ruleId: env.id, shadowIds: [] });
     expect(await test('pnpm build && npm publish')).toEqual({ decision: 'none', ruleId: null, shadowIds: [publish.id] });
     expect(await test('src/app.ts')).toEqual({ decision: 'none', ruleId: null, shadowIds: [] });
   });
 
   it('ignores rules that are turned off', async () => {
-    const env = await ruleNamed('Never touch .env files');
+    const env = await ruleNamed('Env files need a lead');
     await lead.request('PATCH', `/teams/${teamId}/rules/${env.id}`, { mode: 'enforce', enabled: false });
 
     expect((await test('.env')).decision).toBe('none');
