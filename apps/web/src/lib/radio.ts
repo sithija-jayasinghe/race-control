@@ -1,5 +1,5 @@
-import type { TeamRadio } from '@race-control/shared';
-import { useQuery } from '@tanstack/react-query';
+import type { ClaimHeard, TeamRadio } from '@race-control/shared';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 
 export const radioKey = (teamId: string) => ['teams', teamId, 'radio'] as const;
 
@@ -10,6 +10,19 @@ const MAX_RADIO = 20;
 /** Heads-ups heard on the live channel since the page opened, newest first. Only the live channel fills it. */
 export function useTeamRadio(teamId: string): TeamRadio[] {
   return useQuery<TeamRadio[]>({ queryKey: radioKey(teamId), queryFn: () => [], enabled: false, staleTime: Infinity }).data ?? [];
+}
+
+const claimsHeardKey = (teamId: string) => ['teams', teamId, 'claims-heard'] as const;
+
+/** Agents told that a file is claimed since the page opened, newest first. Only the live channel fills it. */
+export function useClaimsHeard(teamId: string): ClaimHeard[] {
+  return useQuery<ClaimHeard[]>({ queryKey: claimsHeardKey(teamId), queryFn: () => [], enabled: false, staleTime: Infinity }).data ?? [];
+}
+
+export function storeClaimHeard(queryClient: QueryClient, teamId: string, heard: ClaimHeard) {
+  queryClient.setQueryData<ClaimHeard[]>(claimsHeardKey(teamId), (old = []) =>
+    [heard, ...old.filter((h) => h.eventId !== heard.eventId)].slice(0, MAX_RADIO),
+  );
 }
 
 export function addRadio(list: TeamRadio[], radio: TeamRadio): TeamRadio[] {
