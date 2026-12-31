@@ -3,7 +3,7 @@ import { TOKEN_ENV_VAR } from './hooks.ts';
 // How an agent connects to Race Control's MCP server (SPEC section 12). Like the hook settings, these
 // only name the token's environment variable, so both files can be committed.
 
-/** What the server is called in an agent's settings. Tools show up as `mcp__race-control__…`. */
+/** What the server is called in an agent's settings. Tools show up as `mcp__race-control__…`, or `mcp__race_control__…` in Codex. */
 export const MCP_SERVER_NAME = 'race-control';
 
 /** Claude Code's `.mcp.json`. */
