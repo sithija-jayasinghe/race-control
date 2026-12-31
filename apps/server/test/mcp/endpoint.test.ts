@@ -54,6 +54,14 @@ describe('POST /mcp', () => {
     expect(result.content[0]!.text).toContain('edited `src/a.ts`');
   });
 
+  // Codex asks a person before every destructive tool, so an agent working alone couldn't release its files.
+  it('only calls deleting a note destructive', async () => {
+    const tools = message(await current(t.app, token, 'tools/list')).result!.tools as { name: string; annotations: { readOnlyHint: boolean; destructiveHint?: boolean } }[];
+    // A tool that isn't read-only counts as destructive unless it says otherwise.
+    const destructive = tools.filter(({ annotations }) => !annotations.readOnlyHint && annotations.destructiveHint !== false);
+    expect(destructive.map((tool) => tool.name)).toEqual(['remove_note']);
+  });
+
   it('answers a client from 2025, without a session to keep', async () => {
     const hello = await older(t.app, token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     expect(hello.headers['mcp-session-id']).toBeUndefined();

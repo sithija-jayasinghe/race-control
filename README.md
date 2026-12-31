@@ -67,7 +67,7 @@ To watch your own agent instead, follow [Connect your Claude Code](docs/SETUP.md
 
 - **It is a safety net, not a security wall.** File rules can't see inside script files (`python fix.py`) or tools that generate files. A developer can also remove the hooks from their own settings.
 - **By default, agents carry on if Race Control is down.** You can choose to block them instead.
-- **Claude Code only.** Codex, Cursor and others aren't supported.
+- **Only Claude Code is watched.** Codex can ask who's working on what, leave notes and claim files, but its own work isn't shown or checked against your rules. Cursor and others haven't been tried.
 - **One server.** Restarting it denies any approval that is waiting.
 - **Little real-world use so far.** I run it on my own projects. No other team has tried it yet.
 

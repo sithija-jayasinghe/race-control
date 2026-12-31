@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+Codex can release its own claims.
+
+### Fixed
+- Codex no longer needs a person's approval to release files it claimed. Before, a Codex working alone couldn't release them, so its claims stayed for the full 2 hours. It still asks before removing a note.
+
+### Documentation
+- Tried with a real Codex: it and Claude Code see each other's notes and claims. The setup guide now says how to connect Codex to a single project.
+
 ## [0.7.0] - 2026-12-27
 
 Agents can claim files, so others know to leave them alone for now.
@@ -176,7 +186,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.5.0...v0.6.0

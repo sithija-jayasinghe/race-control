@@ -37,6 +37,12 @@ Sign in, create a token in **Settings**, add its `export RACE_CONTROL_TOKEN=…`
 
 Step 4 of **Connect Claude Code** has a snippet for Claude Code (`.mcp.json`) and one for Codex (`~/.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask, claim files and leave notes. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers, so Codex can ask but isn't seen yet.
 
+For Codex:
+
+- **One project only:** put the snippet in that project's `.codex/config.toml` instead, and trust the project in Codex. Codex ignores a project's settings until you do.
+- **The token** has to be in the environment Codex starts from. Start it from a terminal where `RACE_CONTROL_TOKEN` is set.
+- **Approvals:** Codex asks you before it removes a note, so `codex exec` can't do that on its own.
+
 ## Commands
 
 | Command | What it does |
