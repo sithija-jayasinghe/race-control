@@ -90,7 +90,7 @@ describe('which agent app is calling', () => {
   });
 
   it("refuses an app it doesn't know, and stores nothing", async () => {
-    for (const agent of ['opencode', '', 'Codex']) {
+    for (const agent of ['gemini', '', 'Codex']) {
       const response = await hook('Stop', {}, agent);
       expect(response.statusCode).toBe(400);
       expect(response.json()).toEqual({ error: 'unknown_agent' });

@@ -18,6 +18,7 @@ export const OFF: ToolAnswer = { isError: true, text: 'Notes and claims are turn
 export function agentFrom(client: string | undefined): Agent | null {
   if (!client) return null;
   if (/claude[- ]?code/i.test(client)) return 'claude_code';
+  if (/opencode/i.test(client)) return 'opencode';
   return /codex/i.test(client) ? 'codex' : null;
 }
 
