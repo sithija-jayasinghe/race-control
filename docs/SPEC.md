@@ -35,7 +35,7 @@ First real user: me, on my own projects (see Week 5). Teams come after the publi
 **Out (later phases)**
 - Cost and token tracking (needs a small local reader for transcripts, see Phase 2)
 - Weekly AI-written report
-- Other agents (Cursor and so on; Codex came later, see section 12). The data model already records which agent a session belongs to
+- Other agents (Cursor and so on; Codex and OpenCode came later, see section 12). The data model already records which agent a session belongs to
 - Slack and email alerts, billing
 
 ## 4. How it works
@@ -246,7 +246,7 @@ teams(id, name, notes_enabled, created_at)
 users(id, email, name, created_at)
 memberships(team_id, user_id, role: lead|developer)
 dev_tokens(id, team_id, user_id, token_hash, label, last_used_at, revoked_at)
-sessions(id, team_id, user_id, agent: claude_code|codex, agent_session_id, repo_name, repo_key,
+sessions(id, team_id, user_id, agent: claude_code|codex|opencode, agent_session_id, repo_name, repo_key,
          repo_root, cwd, started_at, ended_at, last_event_at, status: active|idle|ended)
 events(id, team_id, session_id, type, tool_name, target, repo_key, summary, payload_redacted jsonb,
        decision: allow|deny|ask|none|pending, created_at)
@@ -406,13 +406,19 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
   - `release` isn't marked destructive, because it only ends the developer's own claims. Codex asks a person before every destructive tool, so an agent working alone couldn't release. `remove_note` stays destructive.
   - Leads can end any claim, developers their own. A claim doesn't end when its agent closes.
 - **Agents ask only when told to**, so the Connect panel has a line for `CLAUDE.md` or `AGENTS.md`.
-- **Limits:** only agents with Race Control's hooks (Claude Code and Codex) show up in answers. Tried with a real Codex (0.180) on 2026-12-31: it and Claude Code see each other's notes and claims. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
+- **Limits:** only agents that report to Race Control (Claude Code, Codex and OpenCode) show up in answers. Tried with a real Codex (0.180) on 2026-12-31: it and Claude Code see each other's notes and claims. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
 
 **Codex hooks (tried with Codex 0.180 on 2026-12-31):** the server reads Codex's hooks when the request says `x-race-control-agent: codex`, so rules, yellow flags, Team Radio and claims cover its edits. The Connect panel gives the `.codex/hooks.json` that sends them: Codex has no HTTP hooks, so each one runs `curl` through `sh`, whatever shell the developer uses. Codex lets a call through when a hook fails, so **Block** makes the command itself exit 2 on anything but a complete 200 answer. A hook that times out still lets the call through. Each developer approves the hooks with `/hooks`, tied to their exact text, so changing the text means everyone approves again. Each agent app has its own translator (`apps/server/src/modules/hooks/agents/`) that turns its hooks into the ones the rest of the server knows, and the answer back.
 
 - Codex runs commands or MCP tools as hooks, not HTTP, and each developer has to trust them.
 - It accepts `deny` and `additionalContext`, but not a plain `allow`, so an approved step gets an empty answer (or only a heads-up).
 - A failed command looks the same as one that worked.
+
+**OpenCode plugin (tried with OpenCode 2.7.0 on 2026-12-31, with a scripted stand-in for the AI model):** OpenCode has plugins instead of hooks. The Connect panel gives one file, `.opencode/plugins/race-control.js`, that sends its events to the same `/hooks` addresses and applies the answer, so rules, approvals, yellow flags, Team Radio and claims cover it. The server reads them when the request says `x-race-control-agent: opencode`.
+
+- OpenCode loads the file by itself, with nothing to approve.
+- It runs as a background service that can't see the shell's variables. Each developer gives it the token with `opencode service set env`, so there is one token per computer.
+- With **Block**, the plugin stops the call on anything but a complete answer.
 
 ### Other differentiators
 
