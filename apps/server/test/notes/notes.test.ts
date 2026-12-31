@@ -30,6 +30,7 @@ it.each([
   ['claude-code', 'claude_code'],
   ['claude-code/2.1.358 (cli)', 'claude_code'],
   ['codex-mcp-client', 'codex'],
+  ['opencode', 'opencode'],
   ['cursor', null],
   [undefined, null],
 ])('knows the agent behind client %s', (client, agent) => expect(agentFrom(client)).toBe(agent));
