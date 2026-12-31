@@ -1,4 +1,12 @@
-import { buildClaudeMcpSettings, buildCodexMcpSettings, buildHookSettings, MCP_AGENT_NOTE, TOKEN_ENV_VAR } from '@race-control/shared';
+import {
+  buildClaudeMcpSettings,
+  buildCodexHookSettings,
+  buildCodexMcpSettings,
+  buildHookSettings,
+  MCP_AGENT_NOTE,
+  TOKEN_ENV_VAR,
+  type Agent,
+} from '@race-control/shared';
 import { Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CopyButton } from '@/components/copy-button';
@@ -44,21 +52,67 @@ function Choice<K extends string>({ label, options, value, onChange }: { label: 
 const LOCATION_LABELS = { project: LOCATIONS.project.label, user: LOCATIONS.user.label };
 const DOWN_LABELS = { open: 'Carry on', closed: 'Block' };
 
-const AGENTS = {
-  claude: {
-    label: 'Claude Code',
-    file: '.mcp.json',
-    noteFile: 'CLAUDE.md',
-    note: 'In the project folder. You can commit it. Claude Code asks you to approve it once.',
+/** What differs between the agent apps: which files the settings go in, and what to know about each. */
+const APPS = {
+  claude_code: {
+    name: 'Claude Code',
+    needs: 'macOS, Linux, WSL or Git Bash',
+    blockNote: 'Needs Claude Code 2.1.295 or later.',
+    start: 'Start Claude Code in that project',
+    ask: {
+      file: '.mcp.json',
+      note: 'In the project folder. You can commit it. Claude Code asks you to approve it once.',
+      noteFile: 'CLAUDE.md',
+    },
+    hooks: (url: string, failClosed: boolean) => buildHookSettings(url, { failClosed }),
+    connection: (url: string) => JSON.stringify(buildClaudeMcpSettings(url), null, 2),
   },
   codex: {
-    label: 'Codex',
-    file: '~/.codex/config.toml',
-    noteFile: 'AGENTS.md',
-    note: "In your home folder. Codex can ask about your team, but its own edits don't show up here yet.",
+    name: 'Codex',
+    needs: 'macOS, Linux or WSL',
+    blockNote: 'If Codex itself gives up waiting, the call still goes through.',
+    start: 'Start Codex and approve the hooks',
+    ask: {
+      file: '.codex/config.toml',
+      note: "In the project folder. You can commit it; there's no token in it.",
+      noteFile: 'AGENTS.md',
+    },
+    hooks: (url: string, failClosed: boolean) => buildCodexHookSettings(url, { failClosed }),
+    connection: buildCodexMcpSettings,
   },
 } as const;
-const AGENT_LABELS = { claude: AGENTS.claude.label, codex: AGENTS.codex.label };
+type App = Extract<Agent, keyof typeof APPS>;
+
+const CODEX_HOOKS = {
+  file: '.codex/hooks.json',
+  note: "In the project folder. You can commit it; there's no token in it.",
+};
+
+/** The two apps side by side, like cars on a grid. Everything below the switch is for the chosen one. */
+function AppSwitch({ value, connected, onChange }: { value: App; connected: Record<App, boolean>; onChange: (app: App) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Agent app" className="grid grid-cols-2 border-b border-glass-line">
+      {(Object.keys(APPS) as App[]).map((app) => (
+        <button
+          key={app}
+          type="button"
+          role="radio"
+          aria-checked={value === app}
+          onClick={() => onChange(app)}
+          className={cn(
+            'flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b-2 border-transparent px-4 py-2 text-left text-muted-foreground hover:text-foreground',
+            value === app && 'border-f1 bg-white/5 text-foreground',
+          )}
+        >
+          <span className="broadcast text-base">{APPS[app].name}</span>{' '}
+          <span className={cn('text-xs text-muted-foreground', connected[app] && 'text-flag-green')}>
+            {connected[app] ? 'Connected' : 'Not yet'}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Text to copy into a file, with its button. */
 function Snippet({ label, text, wrap }: { label: string; text: string; wrap?: boolean }) {
@@ -96,80 +150,90 @@ function Step({ number, done, title, children }: { number: number; done: boolean
   );
 }
 
-/** How to connect Claude Code: token in the shell, hooks in settings.json, then start a session. */
+/** How to connect Claude Code or Codex: token in the shell, hooks in a settings file, then start a session. */
 export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: string }) {
   const setup = useHookSetup();
   const tokens = useTokens(teamId);
   const sessions = useSessions(teamId);
+  const [selected, setSelected] = useState<App>('claude_code');
   const [location, setLocation] = useState<keyof typeof LOCATIONS>('project');
   const [whenDown, setWhenDown] = useState<keyof typeof DOWN_LABELS>('open');
 
+  const app = APPS[selected];
+  const isCodex = selected === 'codex';
   const hasToken = (tokens.data ?? []).some((t) => t.userId === myUserId);
-  const mySession = (sessions.data ?? []).find((s) => s.userId === myUserId);
-  const snippet = setup.data ? JSON.stringify(buildHookSettings(setup.data.hooksUrl, { failClosed: whenDown === 'closed' }), null, 2) : '';
-  const where = LOCATIONS[location];
-  const [agent, setAgent] = useState<keyof typeof AGENTS>('claude');
-  const asking = AGENTS[agent];
-  const mcpUrl = setup.data?.mcpUrl;
-  const mcpSnippet = !mcpUrl ? '' : agent === 'claude' ? JSON.stringify(buildClaudeMcpSettings(mcpUrl), null, 2) : buildCodexMcpSettings(mcpUrl);
+  const mySessionIn = (agent: App) => (sessions.data ?? []).find((s) => s.userId === myUserId && s.agent === agent);
+  const mySession = mySessionIn(selected);
+  const connected = { claude_code: Boolean(mySessionIn('claude_code')), codex: Boolean(mySessionIn('codex')) };
+  const where = isCodex ? CODEX_HOOKS : LOCATIONS[location];
+  const hookSnippet = setup.data ? JSON.stringify(app.hooks(setup.data.hooksUrl, whenDown === 'closed'), null, 2) : '';
+  const mcpSnippet = setup.data ? app.connection(setup.data.mcpUrl) : '';
 
   return (
-    <Panel title="Connect Claude Code">
-      <ol id="connect" className="scroll-mt-24 space-y-5 p-4">
-        <Step number={1} done={hasToken} title="Put your token in your shell">
-          <p className="text-sm text-muted-foreground">
-            Create a token above, add its <code className="font-mono text-xs">export {TOKEN_ENV_VAR}=…</code> line to
-            your shell profile, then open a new terminal.
-          </p>
-        </Step>
-
-        <Step number={2} done={Boolean(mySession)} title="Add Race Control's hooks">
-          <Choice label="Where to add the hooks" options={LOCATION_LABELS} value={location} onChange={setLocation} />
-          <p className="text-sm text-muted-foreground">
-            Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} If the file
-            already has settings, add the <code className="font-mono text-xs">hooks</code> part to it. When a session starts,
-            it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git and curl (macOS,
-            Linux, WSL or Git Bash).
-          </p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="text-sm text-muted-foreground">If Race Control is down</span>
-            <Choice label="If Race Control is down" options={DOWN_LABELS} value={whenDown} onChange={setWhenDown} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {whenDown === 'open'
-              ? 'Agents carry on unchecked until it’s back.'
-              : 'Every tool call is blocked until it’s back, and while a token is missing or revoked. Needs Claude Code 2.1.295 or later.'}
-          </p>
-          {setup.isError && (
-            <p role="alert" className="text-sm text-flag-red">
-              Couldn't load the settings. Reload the page to try again.
+    <Panel title="Connect your agent">
+      <div id="connect" className="scroll-mt-24">
+        <AppSwitch value={selected} connected={connected} onChange={setSelected} />
+        <ol aria-label={`Connect ${app.name}`} className="space-y-5 p-4">
+          <Step number={1} done={hasToken} title="Put your token in your shell">
+            <p className="text-sm text-muted-foreground">
+              Create a token above, add its <code className="font-mono text-xs">export {TOKEN_ENV_VAR}=…</code> line to
+              your shell profile, then open a new terminal.
             </p>
-          )}
-          {snippet && (
-            <Snippet label="Hook settings" text={snippet} />
-          )}
-        </Step>
+          </Step>
 
-        <Step number={3} done={Boolean(mySession)} title="Start Claude Code in that project">
-          <p className="text-sm text-muted-foreground">
-            {mySession
-              ? `Connected. Your last activity arrived ${timeAgo(mySession.lastEventAt)}.`
-              : "You'll appear on the Pit wall within seconds of your first action."}
-          </p>
-        </Step>
+          <Step number={2} done={connected[selected]} title="Add Race Control's hooks">
+            {!isCodex && <Choice label="Where to add the hooks" options={LOCATION_LABELS} value={location} onChange={setLocation} />}
+            <p className="text-sm text-muted-foreground">
+              Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} If the file
+              already has settings, add the <code className="font-mono text-xs">hooks</code> part to it. When a session
+              starts, it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git and curl
+              ({app.needs}).
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="text-sm text-muted-foreground">If Race Control is down</span>
+              <Choice label="If Race Control is down" options={DOWN_LABELS} value={whenDown} onChange={setWhenDown} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {whenDown === 'open'
+                ? 'Agents carry on unchecked until it’s back.'
+                : `Every tool call is blocked until it’s back, and while a token is missing or revoked. ${app.blockNote}`}
+            </p>
+            {setup.isError && (
+              <p role="alert" className="text-sm text-flag-red">
+                Couldn't load the settings. Reload the page to try again.
+              </p>
+            )}
+            {hookSnippet && <Snippet label="Hook settings" text={hookSnippet} />}
+          </Step>
 
-        <Step number={4} done={false} title="Let agents ask who's working on what (optional)">
-          <Choice label="Which agent" options={AGENT_LABELS} value={agent} onChange={setAgent} />
-          <p className="text-sm text-muted-foreground">
-            Add this to <code className="font-mono text-xs text-foreground">{asking.file}</code>. {asking.note}
-          </p>
-          {mcpSnippet && <Snippet label="Connection settings" text={mcpSnippet} />}
-          <p className="text-sm text-muted-foreground">
-            Then add this line to <code className="font-mono text-xs text-foreground">{asking.noteFile}</code>, so your agent remembers to ask.
-          </p>
-          <Snippet label="Agent note" text={MCP_AGENT_NOTE} wrap />
-        </Step>
-      </ol>
+          <Step number={3} done={connected[selected]} title={app.start}>
+            {isCodex && (
+              <p className="text-sm text-muted-foreground">
+                Start it from that terminal and trust the project. Then type{' '}
+                <code className="font-mono text-xs text-foreground">/hooks</code> and approve Race Control's. Until you do,
+                Codex skips them without telling you. Do it again if they change.
+              </p>
+            )}
+            <p className="text-sm text-muted-foreground">
+              {mySession
+                ? `Connected. Your last activity arrived ${timeAgo(mySession.lastEventAt)}.`
+                : "You'll appear on the Pit wall within seconds of your first action."}
+            </p>
+          </Step>
+
+          <Step number={4} done={false} title="Let it ask who's working on what (optional)">
+            <p className="text-sm text-muted-foreground">
+              Add this to <code className="font-mono text-xs text-foreground">{app.ask.file}</code>. {app.ask.note}
+            </p>
+            {mcpSnippet && <Snippet label="Connection settings" text={mcpSnippet} />}
+            <p className="text-sm text-muted-foreground">
+              Then add this line to <code className="font-mono text-xs text-foreground">{app.ask.noteFile}</code>, so your
+              agent remembers to ask.
+            </p>
+            <Snippet label="Agent note" text={MCP_AGENT_NOTE} wrap />
+          </Step>
+        </ol>
+      </div>
     </Panel>
   );
 }

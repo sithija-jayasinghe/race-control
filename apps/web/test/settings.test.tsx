@@ -110,7 +110,7 @@ describe('timeAgo', () => {
   });
 });
 
-describe('connect Claude Code', () => {
+describe('connect your agent', () => {
   it('shows hook settings for this server that read the token from the environment', async () => {
     fakeServer({ signedIn: true });
     openSettings();
@@ -144,7 +144,27 @@ describe('connect Claude Code', () => {
     expect(screen.getByText(/Every tool call is blocked until it’s back/)).toHaveTextContent('Needs Claude Code 2.1.295 or later.');
   });
 
-  it('shows how Claude Code and Codex can ask about the team, without the token', async () => {
+  it("shows Codex's own hook settings, without a choice of folder", async () => {
+    fakeServer({ signedIn: true });
+    openSettings();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('radio', { name: /^Codex/ }));
+
+    const snippet = await screen.findByLabelText('Hook settings');
+    expect(snippet).toHaveTextContent('http://api.test/hooks/PreToolUse');
+    expect(snippet).toHaveTextContent('x-race-control-agent: codex');
+    expect(screen.getByText('.codex/hooks.json')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'All my projects' })).not.toBeInTheDocument();
+    expect(screen.getByText('/hooks').parentElement).toHaveTextContent('Until you do, Codex skips them without telling you.');
+
+    expect(snippet).not.toHaveTextContent('exit 2');
+    await user.click(screen.getByRole('radio', { name: 'Block' }));
+    expect(snippet).toHaveTextContent('exit 2');
+    expect(screen.getByText(/Every tool call is blocked until it’s back/)).toHaveTextContent('If Codex itself gives up waiting');
+  });
+
+  it('shows how each app can ask about the team, without the token', async () => {
     fakeServer({ signedIn: true });
     openSettings();
     const user = userEvent.setup();
@@ -153,19 +173,40 @@ describe('connect Claude Code', () => {
     expect(snippet).toHaveTextContent('"url": "http://api.test/mcp"');
     expect(snippet).toHaveTextContent('Bearer ${RACE_CONTROL_TOKEN}');
     expect(screen.getByText('.mcp.json')).toBeInTheDocument();
+    expect(screen.getByText('CLAUDE.md')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: 'Codex' }));
-    expect(screen.getByText('~/.codex/config.toml')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /^Codex/ }));
+    expect(screen.getByText('.codex/config.toml')).toBeInTheDocument();
     expect(screen.getByText('AGENTS.md')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy connection settings' }));
     expect(await navigator.clipboard.readText()).toContain('bearer_token_env_var = "RACE_CONTROL_TOKEN"');
   });
 
-  it('confirms the connection once your agent has reported', async () => {
+  it.each([
+    ['claude_code', 'Claude Code', 'Codex'],
+    ['codex', 'Codex', 'Claude Code'],
+  ] as const)('confirms the connection only for the app that reported: %s', async (agent, mine, other) => {
     const server = fakeServer({ signedIn: true });
-    server.state.sessions.set(TEAM.id, [agentSession()]);
+    server.state.sessions.set(TEAM.id, [agentSession({ agent })]);
+    openSettings();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('radio', { name: `${mine} Connected` }));
+
+    expect(screen.getByText(/Connected. Your last activity arrived/)).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Done')).toHaveLength(2);
+
+    await user.click(screen.getByRole('radio', { name: `${other} Not yet` }));
+    expect(screen.queryByText(/Your last activity arrived/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Done')).not.toBeInTheDocument();
+  });
+
+  it("doesn't count a teammate's Codex as yours", async () => {
+    const server = fakeServer({ signedIn: true });
+    server.state.sessions.set(TEAM.id, [agentSession({ agent: 'codex', userId: TEAMMATE.id, userEmail: TEAMMATE.email }), agentSession()]);
     openSettings();
 
-    expect(await screen.findByText(/Connected. Your last activity arrived/)).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'Claude Code Connected' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Codex Not yet' })).toBeInTheDocument();
   });
 });
