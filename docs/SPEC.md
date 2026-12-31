@@ -154,7 +154,7 @@ type Rule = {
 
 Evaluation in the `PreToolUse` handler:
 1. Load the team's enabled rules (cached in memory, invalidated on change)
-2. Build the match target: the raw `tool_input.command` for Bash (matched in memory, never stored), and the normalised repo-relative path for file tools. For Bash, also the files the command writes (see **Shell commands** below)
+2. Build the match target: the raw `tool_input.command` for Bash (matched in memory, never stored), and the normalised repo-relative path for file tools. For Bash, also the files the command writes (see **Shell commands** below). For a Codex edit, every file in the patch (see **Codex edits** below)
 3. Record every matching `shadow` rule on the event, without acting on it
 4. Of the matching `enforce` rules, a block always wins. Next comes an approval, unless an `allow` rule also matches that same file or command; in a Bash chain this is checked command by command, so allowing `npm test` never lets `npm test && npm publish` through. Then an allow. Within each action the oldest rule wins:
    - `block`: respond `deny` with the rule name as the reason
@@ -181,6 +181,12 @@ Evaluation in the `PreToolUse` handler:
 - **How much it catches:** in one developer's session history (576 commands with a list of changed files, 2026-12-25), 80% of the 1,395 changed files were found before the command ran, up from 23% without reading Python. The reader was built against the same history, so expect somewhat less elsewhere.
 - **Holding too much:** a variable stands for every value it's given, so a script can be held for a file it only reads. None were seen in a sample of that history.
 - **Allowing:** a rule that allows a command by wildcard doesn't allow the files it writes, so `npm test*` never lets `npm test > .env` through. A rule for exactly that command does; "Always allow this" adds one, as a `Bash` rule. A block still always wins.
+
+**Codex edits:** Codex changes files with `apply_patch`, which can add, edit, move and delete several files at once. A file rule on any edit tool (or `*`) covers all of them, and a moved file counts at both its old and new place. Only the file names are read; the patch text is never stored or logged.
+
+- An allow rule lets a patch through only if every file that needs a lead is allowed. "Always allow this" is offered only for a patch of one file.
+- If the file names can't be read for certain, the edit is stopped when the team has a live rule on files that blocks or needs a lead. Otherwise it goes ahead and is recorded without names.
+- A patch run from the shell (`apply_patch <<EOF`) is read the same way. Codex may report it twice, as a command and as an edit, so a lead can be asked twice.
 
 **Managing rules:** every member sees the team's rules and can try a file or command against them; only leads add, edit, switch modes or turn rules off (never delete). A team has at most 100 rules. A change through the API clears the server's rule cache at once; changes made elsewhere (the simulator) apply within 30 seconds.
 
@@ -217,7 +223,7 @@ The simulator's Demo team enforces the migration rule and a `.env` rule that blo
 ## 6. Privacy and security
 
 - **Redact before storing.** Two layers (`apps/server/src/lib/redact.ts`):
-  1. **Allowlist per tool:** keep only what's needed to understand the call: the command for Bash (without the text written inside it, below), the file path for Edit, Write and Read, the URL without its query string for WebFetch, the description for Agent. File contents, edits, prompts, replies and tool output are never stored. MCP and unknown tools keep only their name.
+  1. **Allowlist per tool:** keep only what's needed to understand the call: the command for Bash (without the text written inside it, below), the file path for Edit, Write and Read, the URL without its query string for WebFetch, the description for Agent, the file names in a patch for `apply_patch`. File contents, edits, prompts, replies and tool output are never stored. MCP and unknown tools keep only their name.
   2. **Scrub secrets** in what's left: Race Control `rc_` tokens, Anthropic, OpenAI, Stripe, GitHub, AWS, Slack and Google keys, JWTs, private-key blocks, credentials in URLs, `Authorization` values, and `password=` / `token:` / `--api-key`-style values all become `[REDACTED]`.
 
   **Text inside commands** is content, so it's cut out before anything else (`apps/server/src/lib/shorten-command.ts`) and shows as `[6 lines hidden]` or `[text hidden]`: heredoc bodies, here-strings, what `echo` and `printf` write to a file or pass to another command, and any quoted text, comment or bracketed list that has several lines or more than 120 characters. If a quote or heredoc never ends, the rest is hidden; if the command can't be read at all, only the program's name stays. **What still gets stored:** programs, options, file names and short one-line text, such as a commit message or a short `python3 -c` script. Rules match the full command in memory, so they don't change, but a rule's 7-day preview can miss what was in hidden text. A lead approving a held command sees the shortened one, with the files it writes.
@@ -402,7 +408,11 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 - **Agents ask only when told to**, so the Connect panel has a line for `CLAUDE.md` or `AGENTS.md`.
 - **Limits:** only agents with Race Control's hooks (Claude Code) show up in answers. Codex can ask, but its own edits aren't seen yet. Tried with a real Codex (0.180) on 2026-12-31: it and Claude Code see each other's notes and claims. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
 
-**Codex hooks (checked 2026-12-27):** Codex now has a `PreToolUse` hook that accepts `additionalContext` and `deny`, so Part 1 and the rules could cover it later. Its handlers are commands or MCP tools, not HTTP, each developer has to trust them, and edits arrive as `apply_patch` text.
+**Codex hooks (tried with Codex 0.180 on 2026-12-31):** the server reads Codex's hooks when the request says `x-race-control-agent: codex`, so rules, yellow flags, Team Radio and claims cover its edits. The settings that make Codex send them come next. Each agent app has its own translator (`apps/server/src/modules/hooks/agents/`) that turns its hooks into the ones the rest of the server knows, and the answer back.
+
+- Codex runs commands or MCP tools as hooks, not HTTP, and each developer has to trust them.
+- It accepts `deny` and `additionalContext`, but not a plain `allow`, so an approved step gets an empty answer (or only a heads-up).
+- A failed command looks the same as one that worked.
 
 ### Other differentiators
 

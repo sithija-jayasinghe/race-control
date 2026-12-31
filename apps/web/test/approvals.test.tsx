@@ -118,6 +118,19 @@ describe('the pit lane card', () => {
     expect(within(card).getByRole('checkbox', { name: 'Always allow this command' })).toBeInTheDocument();
   });
 
+  it('names the files a Codex edit was held for, with nothing to always allow', async () => {
+    const server = fakeServer({ signedIn: true });
+    server.state.approvals.set(TEAM.id, [
+      approval({ toolName: 'apply_patch', target: null, summary: 'edit db/migrations/1.sql and 1 more file', files: ['db/migrations/1.sql', 'db/migrations/2.sql'] }),
+    ]);
+    renderApp(`/t/${TEAM.id}`);
+
+    const card = await screen.findByRole('region', { name: 'Pit lane: Amaya wants to change' });
+    expect(within(card).getByTitle('db/migrations/1.sql')).toBeInTheDocument();
+    expect(within(card).getByText('+1 more')).toBeInTheDocument();
+    expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
   it('shows developers that a lead decides', async () => {
     const server = fakeServer({ signedIn: true, role: 'developer' });
     server.state.approvals.set(TEAM.id, [approval()]);

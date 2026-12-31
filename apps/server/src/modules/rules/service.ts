@@ -1,4 +1,4 @@
-import { EDIT_TOOLS, type RulePreview, type RuleTestResult, type RuleWithStats } from '@race-control/shared';
+import { EDIT_TOOLS, PATCH_TOOL, type RulePreview, type RuleTestResult, type RuleWithStats } from '@race-control/shared';
 import type { DbOrTx } from '../../db/client.ts';
 import { readShell } from '../../lib/shell-writes.ts';
 import { evaluateRules, ruleMatches, type MatchableRule } from './match.ts';
@@ -37,7 +37,7 @@ export async function testRules(db: DbOrTx, teamId: string, input: string): Prom
   const rules = await listEnabledRules(db, teamId);
   const calls = /\s/.test(input)
     ? [{ toolName: 'Bash', target: input, command: input, ...readShell(input) }]
-    : EDIT_TOOLS.map((toolName) => ({ toolName, target: input, command: null }));
+    : [...EDIT_TOOLS, PATCH_TOOL].map((toolName) => ({ toolName, target: input, command: null, writes: [input] }));
 
   let result: RuleTestResult = { decision: 'none', ruleId: null, shadowIds: [] };
   const shadowIds = new Set<string>();
@@ -63,7 +63,9 @@ export async function previewRule(db: DbOrTx, teamId: string, rule: { tool: stri
     const commands = command && coversBash ? readShell(command).commands : [];
     if (!ruleMatches(candidate, { toolName: toolName!, target, command, commands, writes: writes ?? [] })) continue;
     count++;
-    if (examples.size < 3) examples.add(target!);
+    // A patch of several files has no target: show the file the rule is about.
+    const example = target ?? writes?.find((file) => ruleMatches(candidate, { toolName: toolName!, target: null, command: null, writes: [file] }));
+    if (example && examples.size < 3) examples.add(example);
   }
   return { count, examples: [...examples] };
 }

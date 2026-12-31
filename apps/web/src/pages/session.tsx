@@ -1,4 +1,4 @@
-import { EDIT_TOOLS, type AgentSession, type LiveEvent, type TimelineEvent } from '@race-control/shared';
+import { EDIT_TOOLS, PATCH_TOOL, type AgentSession, type LiveEvent, type TimelineEvent } from '@race-control/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bot,
@@ -31,6 +31,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   Edit: FilePen,
   MultiEdit: FilePen,
   Write: FilePen,
+  [PATCH_TOOL]: FilePen,
   Bash: SquareTerminal,
   Grep: Search,
   Glob: Search,
@@ -40,7 +41,11 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   Task: Bot,
 };
 
-const EDITS: readonly string[] = EDIT_TOOLS;
+const EDITS: readonly string[] = [...EDIT_TOOLS, PATCH_TOOL];
+
+/** What a heads-up is about: a command or a patch can write several files. */
+const headsUpFile = (event: { toolName: string | null; target: string | null }) =>
+  event.toolName === 'Bash' || (event.toolName === PATCH_TOOL && event.target === null) ? 'a file it writes' : 'this file';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false });
 
@@ -108,12 +113,12 @@ function Step({ event, flagged, radio, claimedBy }: { event: TimelineEvent; flag
         )}
         {radio && (
           <span className="block truncate font-mono text-[11px] text-muted-foreground">
-            Heads-up: {radioNames(radio)} edited {event.toolName === 'Bash' ? 'a file it writes' : 'this file'} recently
+            Heads-up: {radioNames(radio)} edited {headsUpFile(event)} recently
           </span>
         )}
         {claimedBy && (
           <span className="block truncate font-mono text-[11px] text-muted-foreground">
-            Heads-up: {claimedBy} claimed {event.toolName === 'Bash' ? 'a file it writes' : 'this file'}
+            Heads-up: {claimedBy} claimed {headsUpFile(event)}
           </span>
         )}
       </span>

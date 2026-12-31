@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { agentSchema } from './enums.ts';
 
 // Claude Code HTTP hook payloads (https://code.claude.com/docs/en/hooks, checked 2026-10-29).
 // Lenient on purpose: unknown fields are allowed, because Claude Code adds fields between versions.
@@ -80,6 +81,13 @@ export const repoHeadersSchema = z.object({
   [REPO_ROOT_HEADER]: z.string().max(4096).optional().catch(undefined),
   [REPO_REMOTE_HEADER]: z.string().max(2000).optional().catch(undefined),
 });
+
+/**
+ * Which agent app is sending the event. Claude Code's settings don't send it, so without one it's Claude
+ * Code. Session ids are only unique within one app.
+ */
+export const AGENT_HEADER = 'x-race-control-agent';
+export const agentHeaderSchema = agentSchema.default('claude_code');
 
 /** The environment variable that holds a developer's token on their machine. */
 export const TOKEN_ENV_VAR = 'RACE_CONTROL_TOKEN';

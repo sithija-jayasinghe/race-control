@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shellWrites } from '../src/lib/shell-writes.ts';
+import { readShell, shellWrites } from '../src/lib/shell-writes.ts';
 
 const cwd = '/Users/sam/code/api';
 /** The files a command writes, relative to the repo when they're inside it. */
@@ -145,5 +145,48 @@ describe('shellWrites', () => {
     const start = performance.now();
     expect(shellWrites(command, { cwd }).length).toBeLessThanOrEqual(50);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe('patches applied from the shell', () => {
+  const moved = '*** Begin Patch\n*** Update File: a.ts\n*** Move to: b.ts\n@@\n-x\n+y\n*** Delete File: db/c.sql\n*** End Patch';
+  const add = (name: string) => `*** Begin Patch\n*** Add File: ${name}\n+x\n*** End Patch`;
+  const read = (command: string) => {
+    const { unreadable } = readShell(command, { cwd });
+    return { files: writes(command), unreadable };
+  };
+
+  it.each<[string, string, string[]]>([
+    ['a heredoc', `apply_patch <<'EOF'\n${moved}\nEOF\n`, ['a.ts', 'b.ts', 'db/c.sql']],
+    ['its other name', `applypatch <<'EOF'\n${moved}\nEOF\n`, ['a.ts', 'b.ts', 'db/c.sql']],
+    ['a quoted argument', `apply_patch '${moved}'`, ['a.ts', 'b.ts', 'db/c.sql']],
+    ['another folder', `cd web && apply_patch <<'EOF'\n${add('x.ts')}\nEOF`, ['web/x.ts']],
+    ['a longer command', `echo hi; apply_patch <<'EOF' && rm d.ts\n${add('x.ts')}\nEOF`, ['x.ts', 'd.ts']],
+    ['a shell in a shell', `bash -lc "apply_patch <<'EOF'\n${add('x.ts')}\nEOF"`, ['x.ts']],
+    ['a known variable', `f=x.ts; apply_patch <<EOF\n${add('$f')}\nEOF`, ['x.ts']],
+    ['a name that starts with ~', `apply_patch '${add('~/x.ts')}'`, ['~/x.ts']],
+  ])('finds the files in %s', (_, command, files) => {
+    expect(read(command)).toEqual({ files, unreadable: false });
+  });
+
+  it.each<[string, string]>([
+    ['a broken patch', `apply_patch <<'EOF'\n${moved.replace('+y', 'y')}\nEOF`],
+    ['an unknown variable', `apply_patch <<EOF\n${add('$f')}\nEOF`],
+    ['an unknown folder', `cd $X && apply_patch '${add('x.ts')}'`],
+    ['a patch from a file', 'apply_patch < fix.patch'],
+    ['a patch from another command', 'cat fix.patch | apply_patch'],
+    ['a patch made by a command', 'apply_patch "$(cat fix.patch)"'],
+    ['more files than are kept', `rm ${Array.from({ length: 50 }, (_, i) => `f${i}`).join(' ')}; apply_patch '${add('x.ts')}'`],
+    ['a name with a Windows separator', `apply_patch '${add('db\\x.ts')}'`],
+    ['a command too long to read', `echo ${'x'.repeat(100_000)}; apply_patch '${add('x.ts')}'`],
+    ['a command that takes too much work', `a=xxxxxxxxxx;${'a=$a$a;'.repeat(10_000)}rm $a; apply_patch '${add('x.ts')}'`],
+  ])("says so when it can't read %s", (_, command) => {
+    expect(readShell(command, { cwd }).unreadable).toBe(true);
+  });
+
+  it('only counts a patch that is applied', () => {
+    for (const command of ['grep -rn apply_patch src', 'echo apply_patch', "cat > notes.md <<'EOF'\napply_patch\nEOF", 'npm test']) {
+      expect(readShell(command, { cwd }).unreadable).toBe(false);
+    }
   });
 });

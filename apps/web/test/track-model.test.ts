@@ -55,6 +55,19 @@ describe('buildTrackModel', () => {
     expect(model.drivers[0]!.fileId).toBe('api:README.md');
   });
 
+  it('puts every file of a Codex edit on the map', () => {
+    const s = agentSession({ repoName: 'api', lastEventAt: ago(1000) });
+    const events = [
+      liveEvent({ sessionId: s.id, toolName: 'apply_patch', target: null, writes: ['src/app.ts', 'db/1.sql'], createdAt: ago(3000) }),
+      liveEvent({ sessionId: s.id, toolName: 'Bash', target: 'rm old.ts', writes: ['old.ts'], createdAt: ago(2000) }),
+    ];
+
+    const model = buildTrackModel([s], events, NOW);
+
+    expect(model.files.map((f) => f.path).sort()).toEqual(['db/1.sql', 'src/app.ts']);
+    expect(model.drivers[0]!.fileId).toBe('api:db/1.sql');
+  });
+
   it("shows a yellow flag on working drivers in the server's flags", () => {
     const a = agentSession({ userName: 'Nimal', lastEventAt: ago(1000) });
     const b = agentSession({ userName: 'Kasun', userId: TEAMMATE.id, status: 'idle', lastEventAt: ago(1000) });

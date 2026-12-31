@@ -213,7 +213,18 @@ export function recordToolCall(toolName: string, input: Record<string, unknown>,
   }
 }
 
-/** The files a shell command writes to, stored the way file tools' paths are: relative to `base`, redacted. */
+/** An edit that can change several files at once: only their names, already relative and redacted. */
+export function recordPatch(files: string[]): ToolCallRecord {
+  const [file, ...others] = files;
+  const more = others.length === 0 ? '' : ` and ${others.length} more ${others.length === 1 ? 'file' : 'files'}`;
+  return {
+    target: others.length === 0 ? (file ?? null) : null,
+    summary: file ? truncate(`edit ${file}`, 160 - more.length) + more : 'edit files',
+    input: {},
+  };
+}
+
+/** The files a shell command or a patch writes to, stored the way file tools' paths are: relative to `base`, redacted. */
 export function recordWrites(paths: string[], base: string | undefined): string[] {
   return [...new Set(paths.map((path) => truncate(redactSecrets(displayPath(path, base)), 1000)))];
 }

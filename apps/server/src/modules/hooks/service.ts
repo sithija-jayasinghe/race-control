@@ -1,4 +1,5 @@
 import {
+  type Agent,
   bashChangesSchema,
   type EventDecision,
   type HookPayload,
@@ -7,7 +8,8 @@ import {
   type SessionStatus,
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
-import { errorHeadline, hideHome, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
+import type { PatchFiles } from '../../lib/patch-files.ts';
+import { errorHeadline, hideHome, recordPatch, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
 import { readShell, type ShellCommand } from '../../lib/shell-writes.ts';
 import { storable } from '../../lib/storable.ts';
@@ -21,6 +23,7 @@ import { findTeamRadio, radioMessage, radioName } from '../radio/service.ts';
 import { evaluateRules, rulesOnChanges, type Evaluation } from '../rules/match.ts';
 import { findSessionView, serializeSession } from '../sessions/repo.ts';
 import type { DevTokenAuth } from '../tokens/service.ts';
+import type { HookOutcome } from './agents/types.ts';
 import * as repo from './repo.ts';
 
 /** What each event means for the session's status. */
@@ -45,9 +48,14 @@ const clean = (value: string | undefined, max = 100) => (value ? redactSecrets(v
 
 /**
  * Reduces a hook payload to what may be stored: no file contents, prompts, replies or tool output.
- * File paths are made relative to `base`.
+ * File paths are made relative to `base`. `patched` are the files of an edit that can change several.
  */
-function toStoredEvent<E extends IngestedHookEvent>(event: E, payload: HookPayload<E>, base: string | undefined): StoredEvent {
+function toStoredEvent<E extends IngestedHookEvent>(
+  event: E,
+  payload: HookPayload<E>,
+  base: string | undefined,
+  patched: string[] | undefined,
+): StoredEvent {
   const shared = {
     permission_mode: clean(payload.permission_mode, 50),
     subagent: clean(payload.agent_type),
@@ -55,7 +63,7 @@ function toStoredEvent<E extends IngestedHookEvent>(event: E, payload: HookPaylo
 
   if (event === 'PreToolUse' || event === 'PostToolUse' || event === 'PostToolUseFailure') {
     const p = payload as HookPayload<'PreToolUse'> & HookPayload<'PostToolUseFailure'>;
-    const call = recordToolCall(p.tool_name, p.tool_input, base);
+    const call = patched ? recordPatch(patched) : recordToolCall(p.tool_name, p.tool_input, base);
     return {
       toolName: p.tool_name.slice(0, 200),
       target: call.target,
@@ -95,13 +103,6 @@ function compact(value: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
 }
 
-/** What the hook replies with, beyond "no decision". */
-export type HookOutcome = {
-  /** A team rule's or a lead's decision, and the reason shown with it. */
-  permission?: { decision: 'allow' | 'deny'; reason: string };
-  additionalContext?: string;
-};
-
 /** The raw command of a Bash call. Never stored. */
 function bashCommand(payload: HookPayload<'PreToolUse'>): string | null {
   return payload.tool_name === 'Bash' && typeof payload.tool_input.command === 'string' ? payload.tool_input.command : null;
@@ -113,11 +114,11 @@ async function checkRules(
   teamId: string,
   payload: HookPayload<'PreToolUse'>,
   target: string | null,
-  shell: { commands: ShellCommand[]; writes: string[] },
+  effects: { commands: ShellCommand[]; writes: string[]; unreadable: boolean },
 ) {
   const rules = await deps.rules.get(deps.db, teamId);
   if (rules.length === 0) return { shadow: [] };
-  return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), ...shell });
+  return evaluateRules(rules, { toolName: payload.tool_name, target, command: bashCommand(payload), ...effects });
 }
 
 /**
@@ -128,6 +129,7 @@ async function checkRules(
 async function checkChanges(
   deps: Pick<AppDeps, 'db' | 'rules'>,
   teamId: string,
+  agent: Agent,
   payload: HookPayload<'PostToolUse'>,
   base: string | undefined,
   onWindows: boolean,
@@ -141,7 +143,7 @@ async function checkChanges(
   if (rules.length === 0) return none;
 
   const before = payload.tool_use_id
-    ? await repo.findToolCall(deps.db, teamId, payload.session_id, clean(payload.tool_use_id, 200)!)
+    ? await repo.findToolCall(deps.db, teamId, { agent, agentSessionId: payload.session_id }, clean(payload.tool_use_id, 200)!)
     : undefined;
   // A lead let the whole command through.
   if (before?.decision === 'allow') return none;
@@ -180,6 +182,12 @@ function cleanPayload<E extends IngestedHookEvent>(payload: HookPayload<E>): Hoo
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
 
 export type IngestOptions = {
+  /** Which agent app sent the event. */
+  agent?: Agent;
+  /** The files an `apply_patch` edit touches. Its text never gets here. */
+  patch?: PatchFiles;
+  /** Whether a shell command can apply a patch in this app. */
+  patchesInShell?: boolean;
   /** Aborts a held tool call when the agent hangs up. */
   signal?: AbortSignal;
   /** The git top folder and remote, from the session hook's headers. */
@@ -195,9 +203,11 @@ function sessionHookRepo(cwd: string | undefined, headers: IngestOptions['repoHe
 /** The agent changed folder: only the session's repo changes. Nothing is shown as a step. */
 async function changeFolder(deps: Deps, auth: DevTokenAuth, payload: HookPayload<'CwdChanged'>, options: IngestOptions) {
   const cwd = payload.new_cwd ?? payload.cwd;
+  const { agent = 'claude_code' } = options;
   const sessionId = await repo.upsertSession(deps.db, {
     teamId: auth.teamId,
     userId: auth.userId,
+    agent,
     agentSessionId: payload.session_id,
     cwd: cwd ? hideHome(cwd).slice(0, 1000) : null,
     repo: sessionHookRepo(cwd, options.repoHeaders),
@@ -231,33 +241,49 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     await changeFolder(deps, auth, payload, options);
     return {};
   }
+  const { agent = 'claude_code' } = options;
   const now = deps.now();
   const repoUpdate = event === 'SessionStart';
   const known = repoUpdate
     ? sessionHookRepo(payload.cwd, options.repoHeaders)
-    : await repo.findSessionRepo(deps.db, auth.teamId, payload.session_id);
+    : await repo.findSessionRepo(deps.db, auth.teamId, { agent, agentSessionId: payload.session_id });
   const inRepo = eventRepo(known, payload.cwd);
-  const stored = toStoredEvent(event, payload, inRepo?.root ?? payload.cwd);
-  const repoKey = stored.target ? (inRepo?.key ?? null) : null;
+  const base = inRepo?.root ?? payload.cwd;
+  const { patch, patchesInShell = false } = options;
+  const patched = patch && recordWrites(patch.files, base);
+  const stored = toStoredEvent(event, payload, base, patched);
+  const repoKey = stored.target || patched?.length ? (inRepo?.key ?? null) : null;
 
   const toolCall = event === 'PreToolUse' ? (payload as HookPayload<'PreToolUse'>) : null;
   const command = toolCall && bashCommand(toolCall);
-  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], commands: [] };
-  const writes = recordWrites(shell.writes, inRepo?.root ?? payload.cwd);
+  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], commands: [], unreadable: false };
+  const writes = toolCall && patched ? patched : recordWrites(shell.writes, base);
   if (writes.length > 0) stored.payload.writes = writes;
 
-  const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, { commands: shell.commands, writes }) : { shadow: [] };
+  const evaluation: Evaluation = toolCall
+    ? await checkRules(deps, auth.teamId, toolCall, stored.target, { commands: shell.commands, writes, unreadable: patch?.unreadable ?? (patchesInShell && shell.unreadable) })
+    : { shadow: [] };
   let missed: MissedRule[] = [];
   if (event === 'PostToolUse') {
-    const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd, isWindowsPath(received.cwd ?? ''));
+    const changes = await checkChanges(deps, auth.teamId, agent, payload as HookPayload<'PostToolUse'>, base, isWindowsPath(received.cwd ?? ''));
     evaluation.shadow = changes.shadow;
     missed = changes.missed;
     if (missed.length > 0) stored.payload.missed = missed;
   }
   const rule = evaluation.enforced;
+  // An edit that may touch files nobody can see is stopped, even by a rule that only asks: a lead couldn't tell either.
+  const action = evaluation.unreadable ? 'block' : rule?.action;
   // An allow rule answers nothing: Claude Code's own permission settings still apply.
-  const decision: EventDecision = rule?.action === 'block' ? 'deny' : rule?.action === 'approve' ? 'pending' : 'none';
-  if (rule) stored.payload.rule = { id: rule.id, name: rule.name, action: rule.action, ...(evaluation.files ? { files: evaluation.files } : {}) };
+  const decision: EventDecision = action === 'block' ? 'deny' : action === 'approve' ? 'pending' : 'none';
+  if (rule) {
+    stored.payload.rule = {
+      id: rule.id,
+      name: rule.name,
+      action,
+      ...(evaluation.files ? { files: evaluation.files } : {}),
+      ...(evaluation.unreadable ? { unreadable: true } : {}),
+    };
+  }
   // Shadow mode: record what a rule would have caught, and change nothing.
   if (evaluation.shadow.length > 0) {
     stored.payload.shadow = evaluation.shadow.map((r) => ({ id: r.id, name: r.name, action: r.action }));
@@ -270,6 +296,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     const sessionId = await repo.upsertSession(tx, {
       teamId: auth.teamId,
       userId: auth.userId,
+      agent,
       agentSessionId: payload.session_id,
       cwd: payload.cwd ? hideHome(payload.cwd).slice(0, 1000) : null,
       repo: repoUpdate ? known : inRepo,
@@ -368,7 +395,12 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   }
 
   if (!rule || rule.action === 'allow') return { additionalContext };
-  if (!ids.approvalId) return { permission: { decision: 'deny', reason: `Blocked by team rule: ${rule.name}` }, additionalContext };
+  if (!ids.approvalId) {
+    const reason = evaluation.unreadable
+      ? `Race Control couldn't read which files this edit changes, so it was stopped (team rule: ${rule.name}). Try again with a plain patch, one file at a time.`
+      : `Blocked by team rule: ${rule.name}`;
+    return { permission: { decision: 'deny', reason }, additionalContext };
+  }
 
   // Pit lane: wait for a lead, then pass on the answer and show it on the dashboard.
   const permission = await holdForApproval(deps, {

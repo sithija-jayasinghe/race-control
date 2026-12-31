@@ -450,3 +450,32 @@ describe('files a shell command writes', () => {
     expect(evaluateRules([rule({ ...migrations(), mode: 'shadow' })], shell(`rm ${file}`, file)).files).toBeUndefined();
   });
 });
+
+describe('a patch of several files', () => {
+  const patch = (writes: string[], unreadable = false) => ({ toolName: 'apply_patch', target: writes.length === 1 ? writes[0]! : null, command: null, writes, unreadable });
+  const files = (overrides: Partial<MatchableRule> = {}) => rule({ tool: 'Edit|Write', ...overrides });
+
+  it.each(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch', '*', 'Bash|Write'])('is covered by rules for %s', (tool) => {
+    expect(ruleMatches(rule({ tool, pattern: '**/.env*' }), patch(['src/a.ts', '.env']))).toBe(true);
+  });
+
+  it.each(['Bash', 'Read', 'mcp__x__edit'])('is not covered by rules for %s', (tool) => {
+    expect(ruleMatches(rule({ tool }), patch(['.env']))).toBe(false);
+  });
+
+  it('needs every file allowed, not just one', () => {
+    const rules = [files({ pattern: '**/.env*', action: 'approve' }), files({ pattern: '.env.example', action: 'allow' })];
+    expect(evaluateRules(rules, patch(['.env.example', 'a.ts'])).enforced?.action).not.toBe('approve');
+    expect(evaluateRules(rules, patch(['.env.example', '.env']))).toMatchObject({ enforced: rules[0], files: ['.env'] });
+  });
+
+  it('is stopped by a live rule on files when it may touch others too', () => {
+    const block = files({ pattern: 'secret/**' });
+    const approve = files({ pattern: 'db/**', action: 'approve' });
+    expect(evaluateRules([block], patch(['a.ts'], true))).toMatchObject({ enforced: block, unreadable: true });
+    expect(evaluateRules([approve], patch(['db/1.sql'], true))).toMatchObject({ enforced: approve, unreadable: true });
+    for (const off of [{ enabled: false }, { mode: 'shadow' as const }, { action: 'allow' as const }, { tool: 'Bash' }]) {
+      expect(evaluateRules([{ ...block, ...off }], patch([], true)).unreadable).toBeUndefined();
+    }
+  });
+});
