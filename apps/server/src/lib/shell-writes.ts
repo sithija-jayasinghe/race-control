@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { patchFiles } from './patch-files.ts';
 import { pythonWrites } from './python-writes.ts';
 import { toPosixPath } from './windows-paths.ts';
 
@@ -287,6 +288,8 @@ type Context = {
   home: string;
   root: string | undefined;
   work: number;
+  /** A patch in it changes files that couldn't all be named. */
+  unreadable: boolean;
 };
 
 class TooMuchWork extends Error {}
@@ -596,6 +599,19 @@ function runPython(ctx: Context, state: State, args: string[], heredoc: Heredoc 
   }
 }
 
+const PATCHES = /apply_?patch/;
+
+/** Codex's own edit command, with the patch as a heredoc or as its only argument. */
+function runPatch(ctx: Context, state: State, args: string[], heredoc: Heredoc | null) {
+  const inHeredoc = args.length === 0 && heredoc !== null;
+  const text = inHeredoc ? (heredoc.quoted ? heredoc.body : fillIn(ctx, state, heredoc.body)) : args.length === 1 ? args[0]! : '';
+  spend(ctx, text.length);
+  const { files, unreadable } = state.cwd === null ? { files: [], unreadable: true } : patchFiles(text, state.cwd);
+  for (const path of files) if (ctx.files.size < MAX_FILES) ctx.files.add(path);
+  // `\` may separate folders here: whether this is Windows isn't known.
+  if (unreadable || files.some((path) => !ctx.files.has(path) || path.includes('\\'))) ctx.unreadable = true;
+}
+
 /** The variables in an unquoted heredoc. One that isn't known becomes `\0`, which no path can hold. */
 function fillIn(ctx: Context, state: State, body: string): string {
   spend(ctx, body.length);
@@ -652,6 +668,10 @@ function runArgs(
   }
 
   switch (name) {
+    case 'apply_patch':
+    case 'applypatch':
+      runPatch(ctx, state, args, options.heredoc);
+      return;
     case 'cd':
     case 'pushd':
       changeFolder(ctx, state, options.folder ? null : args.find((arg) => arg === '-' || !arg.startsWith('-')));
@@ -778,19 +798,22 @@ type ReadOptions = { cwd?: string; root?: string | null };
 /**
  * What a shell command would do. `writes`: the files it would write, change or delete, as full paths when
  * `cwd` is known and relative ones otherwise. `commands`: every command it would run. `root` is the repo's
- * top folder. Never throws: on anything unexpected it returns what it has found so far.
+ * top folder. `unreadable`: it applies a patch that may change more files than `writes` has. Never throws:
+ * on anything unexpected it returns what it has found so far.
  */
-export function readShell(command: string, options: ReadOptions = {}): { writes: string[]; commands: ShellCommand[] } {
+export function readShell(command: string, options: ReadOptions = {}): { writes: string[]; commands: ShellCommand[]; unreadable: boolean } {
   const { cwd } = options;
   const home = /^(?:(?:\/[a-z])?\/Users|\/home)\/[^/]+/i.exec(cwd ?? '')?.[0] ?? '~';
   const root = options.root?.replace(/^~(?=\/|$)/, () => home) ?? cwd;
-  const ctx: Context = { files: new Set(), commands: new Map(), room: { inner: MAX_COMMANDS_TEXT, outer: MAX_COMMANDS_TEXT }, home, root, work: 0 };
+  const ctx: Context = { files: new Set(), commands: new Map(), room: { inner: MAX_COMMANDS_TEXT, outer: MAX_COMMANDS_TEXT }, home, root, work: 0, unreadable: false };
   try {
     runScript(ctx, { cwd: cwd ?? '.', previous: null, vars: new Map() }, command.slice(0, MAX_LENGTH), 0);
   } catch {
     // Too much to read, or a command this can't follow. Rules on the command itself still apply.
+    ctx.unreadable ||= PATCHES.test(command);
   }
-  return { writes: [...ctx.files], commands: [...ctx.commands.values()] };
+  const cut = command.length > MAX_LENGTH && PATCHES.test(command);
+  return { writes: [...ctx.files], commands: [...ctx.commands.values()], unreadable: ctx.unreadable || cut };
 }
 
 /** Just the files: see `readShell`. */
