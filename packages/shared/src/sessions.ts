@@ -43,7 +43,7 @@ export const liveEventSchema = z.object({
   type: z.string(),
   toolName: z.string().nullable(),
   target: z.string().nullable(),
-  /** The files a shell command writes, when it writes any. */
+  /** The files a shell command or a patch writes, when it writes any. */
   writes: z.array(z.string()).optional(),
   /** On a finished shell command: the rules it got past. */
   missed: z.array(missedRuleSchema).optional(),
@@ -55,6 +55,9 @@ export type LiveEvent = z.infer<typeof liveEventSchema>;
 
 /** Edit tools: two people editing the same file is a yellow flag. Reads never are. */
 export const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit'] as const;
+
+/** Codex's edit tool. One call can change several files, listed in the event's `writes`. */
+export const PATCH_TOOL = 'apply_patch';
 
 /** A person in a yellow flag: their latest session on the file, and when it last edited it. */
 export const flagDriverSchema = z.object({
