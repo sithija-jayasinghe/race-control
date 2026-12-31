@@ -1,4 +1,4 @@
-import { EDIT_TOOLS, type YellowFlag } from '@race-control/shared';
+import { EDIT_TOOLS, PATCH_TOOL, type YellowFlag } from '@race-control/shared';
 import { and, eq, gte, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions, users } from '../../db/schema.ts';
@@ -72,9 +72,9 @@ export function flagsFromEdits(edits: Edit[], windowMs = YELLOW_FLAG_WINDOW_MS):
 /** Files in one repo, or the whole repo without `targets`. */
 export type RepoFiles = { repoKey: string; targets?: string[] };
 
-/** The files a call edits in its repo: an edit tool's file, or those a shell command writes. */
+/** The files a call edits in its repo: an edit tool's file, or those a patch or a shell command writes. */
 export function editedFiles(call: { toolName: string | null; target: string | null; writes: string[] }): string[] {
-  if (call.toolName === 'Bash') return call.writes.filter(isRepoFile);
+  if (call.toolName === 'Bash' || call.toolName === PATCH_TOOL) return call.writes.filter(isRepoFile);
   return call.target !== null && (EDIT_TOOLS as readonly string[]).includes(call.toolName ?? '') ? [call.target] : [];
 }
 
