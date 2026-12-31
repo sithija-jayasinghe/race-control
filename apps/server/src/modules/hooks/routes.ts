@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../../app.ts';
 import { requireDevToken, tokenRateLimitKey } from '../../plugins/dev-token-auth.ts';
+import { AGENT_ADAPTERS } from './agents/index.ts';
 import { ingestHookEvent } from './service.ts';
 
 const paramsSchema = z.object({ event: z.string().min(1).max(100) });
@@ -11,9 +12,10 @@ const paramsSchema = z.object({ event: z.string().min(1).max(100) });
 const BODY_LIMIT = 5 * 1024 * 1024;
 
 /**
- * `POST /hooks/:event`: where Claude Code's HTTP hooks send events (SPEC section 4).
+ * `POST /hooks/:event`: where the agent apps' hooks send events (SPEC section 4). What differs
+ * between the apps is in `agents/`.
  *
- * Answers fast with an empty 200, which Claude Code reads as "no decision", so agents carry on, unless a
+ * Answers fast with an empty 200, which the agent reads as "no decision", so agents carry on, unless a
  * team rule decides or there's a Team Radio heads-up for `additionalContext`. A block answers `deny`; a
  * rule that needs a lead holds the request until one answers (`allow` or `deny`) or the wait runs out
  * (`deny`). Events Race Control doesn't record are accepted and ignored.
@@ -54,19 +56,16 @@ export function hookRoutes(app: FastifyInstance, deps: AppDeps) {
       });
       // Only the session hook sends these; a bad value is dropped, never an error.
       const headers = repoHeadersSchema.parse(request.headers);
-      const { permission, additionalContext } = await ingestHookEvent(deps, request.devAuth!, event, parsed.data, {
+      const app = AGENT_ADAPTERS[agent.data];
+      const { payload, patch, patchesInShell } = app.read(event, parsed.data);
+      const outcome = await ingestHookEvent(deps, request.devAuth!, event, payload, {
         agent: agent.data,
+        patch,
+        patchesInShell,
         signal: hungUp.signal,
         repoHeaders: { root: headers[REPO_ROOT_HEADER], remote: headers[REPO_REMOTE_HEADER] },
       });
-      if (!permission && !additionalContext) return reply.code(200).send();
-      return reply.code(200).send({
-        hookSpecificOutput: {
-          hookEventName: event,
-          ...(permission ? { permissionDecision: permission.decision, permissionDecisionReason: permission.reason } : {}),
-          ...(additionalContext ? { additionalContext } : {}),
-        },
-      });
+      return reply.code(200).send(app.reply(event, outcome) ?? undefined);
     },
   );
 }

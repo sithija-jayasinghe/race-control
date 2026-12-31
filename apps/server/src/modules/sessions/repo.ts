@@ -88,6 +88,7 @@ function detailFrom(type: string, payload: unknown): string | null {
   if (type === 'PostToolUseFailure') return pick('error');
   const rule = p.rule as { name?: unknown; action?: unknown } | undefined;
   if (type === 'PreToolUse' && typeof rule?.name === 'string') {
+    if ((rule as { unreadable?: unknown }).unreadable === true) return `Blocked: its files couldn't be read, rule: ${rule.name}`;
     if (rule.action === 'block') return `Blocked by rule: ${rule.name}`;
     if (rule.action === 'allow') return `Allowed by rule: ${rule.name}`;
     const approval = p.approval as { status?: unknown; by?: unknown } | undefined;
@@ -115,7 +116,7 @@ function claimedByFrom(payload: unknown): { claimedBy?: string } {
   return typeof name === 'string' ? { claimedBy: name } : {};
 }
 
-/** The files a shell command on this step writes, and the rules it got past. */
+/** The files a patch or shell command on this step writes, and the rules it got past. */
 function filesFrom(payload: unknown): { writes?: string[]; missed?: MissedRule[] } {
   const { writes, missed } = (payload ?? {}) as { writes?: string[]; missed?: MissedRule[] };
   return { ...(writes ? { writes } : {}), ...(missed ? { missed } : {}) };
