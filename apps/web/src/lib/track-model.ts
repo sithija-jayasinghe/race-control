@@ -1,4 +1,4 @@
-import type { AgentSession, LiveEvent, YellowFlag } from '@race-control/shared';
+import { PATCH_TOOL, type AgentSession, type LiveEvent, type YellowFlag } from '@race-control/shared';
 import type { FlagStatus } from '@/components/status-flag';
 import type { Driver, Sector } from '@/components/timing-tower';
 
@@ -24,6 +24,12 @@ export type TrackDriver = Driver & {
   lastAction: string | null;
 };
 export type TrackModel = { clusters: TrackCluster[]; files: TrackFile[]; drivers: TrackDriver[] };
+
+/** The files a step opened or changed. Codex changes several in one step. */
+function touchedFiles({ toolName, target, writes }: Pick<LiveEvent, 'toolName' | 'target' | 'writes'>): string[] {
+  if (toolName === PATCH_TOOL) return writes ?? (target ? [target] : []);
+  return target && toolName && FILE_TOOLS.has(toolName) ? [target] : [];
+}
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -79,26 +85,28 @@ export function buildTrackModel(
     eventsBySession.set(event.sessionId, list);
   }
 
-  // Files and folders, from the file tools' targets (already relative to each repo).
+  // Files and folders, from the files each step opened or changed (already relative to each repo).
   const files = new Map<string, TrackFile>();
   const clusters = new Map<string, TrackCluster>();
   const lastFileBySession = new Map<string, string>();
   for (const event of events) {
     const session = sessionById.get(event.sessionId);
-    if (!session || !event.target || !event.toolName || !FILE_TOOLS.has(event.toolName)) continue;
+    if (!session) continue;
     const repo = session.repoName ?? 'repo';
-    const slash = event.target.indexOf('/');
-    const folder = slash > 0 && !event.target.startsWith('~') ? event.target.slice(0, slash) : '';
-    const clusterId = `${repo}/${folder}`;
-    const fileId = `${repo}:${event.target}`;
     const when = at(event.createdAt);
+    for (const path of touchedFiles(event)) {
+      const slash = path.indexOf('/');
+      const folder = slash > 0 && !path.startsWith('~') ? path.slice(0, slash) : '';
+      const clusterId = `${repo}/${folder}`;
+      const fileId = `${repo}:${path}`;
 
-    const cluster = clusters.get(clusterId) ?? { id: clusterId, label: folder ? `${repo}/${folder}` : repo, fileIds: [], lastAt: 0 };
-    cluster.lastAt = Math.max(cluster.lastAt, when);
-    if (!cluster.fileIds.includes(fileId)) cluster.fileIds.push(fileId);
-    clusters.set(clusterId, cluster);
-    files.set(fileId, { id: fileId, clusterId, path: event.target, lastAt: Math.max(files.get(fileId)?.lastAt ?? 0, when) });
-    lastFileBySession.set(event.sessionId, fileId);
+      const cluster = clusters.get(clusterId) ?? { id: clusterId, label: folder ? `${repo}/${folder}` : repo, fileIds: [], lastAt: 0 };
+      cluster.lastAt = Math.max(cluster.lastAt, when);
+      if (!cluster.fileIds.includes(fileId)) cluster.fileIds.push(fileId);
+      clusters.set(clusterId, cluster);
+      files.set(fileId, { id: fileId, clusterId, path, lastAt: Math.max(files.get(fileId)?.lastAt ?? 0, when) });
+      lastFileBySession.set(event.sessionId, fileId);
+    }
   }
 
   // Keep the busiest folders and their most recent files, so the map stays readable.

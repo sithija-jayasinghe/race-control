@@ -79,10 +79,10 @@ export function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-const VERBS: Record<string, string> = { Write: 'write', Edit: 'edit', MultiEdit: 'edit', NotebookEdit: 'edit', Bash: 'run' };
+const VERBS: Record<string, string> = { Write: 'write', Edit: 'edit', MultiEdit: 'edit', NotebookEdit: 'edit', apply_patch: 'edit', Bash: 'run' };
 
 /**
- * "write", "edit", "run": what the agent wants to do. "change" for a command held for its files, which may
+ * "write", "edit", "run": what the agent wants to do. "change" for a command or patch held for its files, which may
  * write, move or delete them.
  */
 export function approvalVerb(approval: Approval): string {
