@@ -147,7 +147,7 @@ function Snippet({ label, text, wrap }: { label: string; text: string; wrap?: bo
       >
         {text}
       </pre>
-      <div className="absolute top-2 right-2 rounded-xl bg-background">
+      <div className="absolute top-2 right-2 rounded-lg bg-background">
         <CopyButton text={text} label={label.toLowerCase()} />
       </div>
     </div>
