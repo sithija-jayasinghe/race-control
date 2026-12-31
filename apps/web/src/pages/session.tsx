@@ -1,4 +1,4 @@
-import { EDIT_TOOLS, PATCH_TOOL, type AgentSession, type LiveEvent, type TimelineEvent } from '@race-control/shared';
+import { AGENT_NAMES, EDIT_TOOLS, PATCH_TOOL, type AgentSession, type LiveEvent, type TimelineEvent } from '@race-control/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bot,
@@ -128,7 +128,7 @@ function Step({ event, flagged, radio, claimedBy }: { event: TimelineEvent; flag
 
 function Header({ session, failures }: { session: AgentSession; failures: number }) {
   const facts = [
-    session.agent === 'codex' ? 'Codex' : 'Claude Code',
+    AGENT_NAMES[session.agent],
     session.repoName,
     `started ${new Date(session.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
     duration(session.startedAt, session.lastEventAt),

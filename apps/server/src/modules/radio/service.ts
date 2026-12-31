@@ -1,4 +1,4 @@
-import type { TeamRadio } from '@race-control/shared';
+import { AGENT_NAMES, type TeamRadio } from '@race-control/shared';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events } from '../../db/schema.ts';
@@ -32,7 +32,7 @@ export function radioPath(path: string): string {
 }
 
 export function agentName(agent: Driver['agent']): string {
-  return agent === 'codex' ? 'Codex' : 'Claude Code';
+  return AGENT_NAMES[agent];
 }
 
 export function ago(fromIso: string, now: Date): string {

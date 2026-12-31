@@ -1,3 +1,4 @@
+import { AGENT_NAMES, type Agent } from '@race-control/shared';
 import { FLAGS, type FlagStatus } from '@/components/status-flag';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +18,7 @@ export type Driver = {
   /** Three-letter code, e.g. NIM. */
   code: string;
   name: string;
-  agent: 'claude_code' | 'codex';
+  agent: Agent;
   status: FlagStatus;
   /** Completed tool calls this session. */
   laps: number;
@@ -26,7 +27,6 @@ export type Driver = {
 };
 
 export const AGENT_SHORT = { claude_code: 'CC', codex: 'CDX' } as const;
-const AGENT_NAME = { claude_code: 'Claude Code', codex: 'Codex' } as const;
 
 /** Drivers in race order: most laps first. */
 export function raceOrder(drivers: Driver[]): Driver[] {
@@ -73,7 +73,7 @@ export function TimingTower({
                 type="button"
                 onClick={() => onSelect?.(driver)}
                 aria-pressed={driver.id === selectedId}
-                aria-label={`P${position}, ${driver.name}, ${AGENT_NAME[driver.agent]}, ${FLAGS[driver.status].label}, ${driver.laps} laps`}
+                aria-label={`P${position}, ${driver.name}, ${AGENT_NAMES[driver.agent]}, ${FLAGS[driver.status].label}, ${driver.laps} laps`}
                 className={cn(
                   'grid h-[38px] w-full grid-cols-[22px_4px_1fr_auto_40px] items-center gap-2.5 pr-3 pl-2.5 text-left transition-colors hover:bg-white/5',
                   driver.id === selectedId && 'bg-white/[0.07]',

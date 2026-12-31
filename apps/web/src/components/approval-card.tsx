@@ -1,4 +1,4 @@
-import { alwaysAllowPattern, MAX_RULES, type Approval } from '@race-control/shared';
+import { AGENT_NAMES, alwaysAllowPattern, MAX_RULES, type Approval } from '@race-control/shared';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '@/lib/api';
@@ -21,7 +21,7 @@ export function approvalOutcome(approval: Approval): string {
   return `No answer in ${waitLabel(approval)}. Denied.`;
 }
 
-export const agentName = (approval: Approval) => (approval.agent === 'codex' ? 'Codex' : 'Claude Code');
+export const agentName = (approval: Approval) => AGENT_NAMES[approval.agent];
 
 /** A path that gives up its folders before the file's name when there's no room. */
 function FilePath({ path }: { path: string }) {

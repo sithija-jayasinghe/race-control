@@ -1,4 +1,4 @@
-import type { AgentSession, Approval, LiveEvent, TeamNotes, YellowFlag } from '@race-control/shared';
+import { AGENT_NAMES, type AgentSession, type Approval, type LiveEvent, type TeamNotes, type YellowFlag } from '@race-control/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ApprovalCard } from '@/components/approval-card';
@@ -80,7 +80,7 @@ function DriverPanel({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-medium">{driver.name}</h2>
           <p className="truncate font-mono text-xs text-muted-foreground">
-            {driver.agent === 'codex' ? 'Codex' : 'Claude Code'}
+            {AGENT_NAMES[driver.agent]}
             {driver.repo && ` · ${driver.repo}`}
           </p>
         </div>

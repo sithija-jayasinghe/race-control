@@ -15,6 +15,8 @@ export type AuthProvider = z.infer<typeof authProviderSchema>;
 export const AGENTS = ['claude_code', 'codex'] as const;
 export const agentSchema = z.enum(AGENTS);
 export type Agent = z.infer<typeof agentSchema>;
+/** What people call each agent app. */
+export const AGENT_NAMES: Record<Agent, string> = { claude_code: 'Claude Code', codex: 'Codex' };
 
 export const SESSION_STATUSES = ['active', 'idle', 'ended'] as const;
 export const sessionStatusSchema = z.enum(SESSION_STATUSES);
