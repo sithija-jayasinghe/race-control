@@ -108,6 +108,10 @@ type Subject = {
   text: string;
   path: boolean;
   tools: readonly string[];
+  /** One of the files a call writes, listed when it needs a lead. The path of a file tool is the call itself. */
+  written?: boolean;
+  /** May be a whole folder (`rm -rf db/migrations`), so rules on what's inside cover it too. */
+  folder?: boolean;
   /** For a command inside another (`sudo npm publish`): the outer forms. Allowing one allows this too. */
   outer?: string[];
 };
@@ -126,7 +130,7 @@ function subjects(call: ToolCall): Subject[] {
     ...typed.map((text) => ({ text, path: false, tools: ['Bash'] })),
     ...read.map(({ text, outer }) => ({ text, outer, path: false, tools: ['Bash'] })),
     // Writing a file from the shell is an edit, so rules on any of the edit tools cover it.
-    ...(call.writes ?? []).map((text) => ({ text: posix.normalize(text), path: true, tools: EDIT_TOOLS })),
+    ...(call.writes ?? []).map((text) => ({ text: posix.normalize(text), path: true, tools: EDIT_TOOLS, written: true, folder: true })),
   ];
 }
 
@@ -134,7 +138,7 @@ function covers(rule: MatchableRule, subject: Subject): boolean {
   if (!subject.tools.some((tool) => toolMatches(rule.tool, tool))) return false;
   if (wildcardMatch(rule.pattern, subject.text, subject.path)) return true;
   // `rm -rf db/migrations` touches everything `db/migrations/**` covers. Only a shell command acts on a folder.
-  return subject.tools === EDIT_TOOLS && wildcardMatch(rule.pattern, `${subject.text}/`, true);
+  return subject.folder === true && wildcardMatch(rule.pattern, `${subject.text}/`, true);
 }
 
 /** Whether an allow rule lets this through: it covers it, or the whole command it's part of (`sudo npm publish`). */
@@ -189,7 +193,7 @@ export function evaluateRules<R extends MatchableRule>(rules: R[], call: ToolCal
   const approve = approves[0];
   if (!approve) return { shadow, enforced: allows[0] };
 
-  const written = uncovered.filter((subject) => subject.tools === EDIT_TOOLS);
+  const written = uncovered.filter((subject) => subject.written);
   // A command in the chain needs a lead too, whichever rule is older: the files alone would hide it.
   const needsCommand = uncovered.some((subject) => !written.includes(subject) && approves.some((rule) => covers(rule, subject)));
   if (written.length === 0 || needsCommand) return { shadow, enforced: approve };
@@ -206,7 +210,7 @@ export function rulesOnChanges<R extends MatchableRule>(rules: R[], changed: str
   const files = changed
     .map((path) => posix.normalize(path))
     .filter((path) => !known.some((k) => k === path || path.startsWith(`${k}/`) || wildcardMatch(k, path, true)))
-    .map((text) => ({ text, path: true, tools: EDIT_TOOLS }));
+    .map((text) => ({ text, path: true, tools: EDIT_TOOLS, folder: true }));
   const live = rules.filter((rule) => rule.enabled);
   const allows = live.filter((rule) => rule.action === 'allow' && rule.mode === 'enforce');
   return live
