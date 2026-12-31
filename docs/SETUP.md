@@ -29,19 +29,33 @@ An account is joined only through a verified email, so a GitHub account with som
 
 Run `pnpm push:keys` once and put both lines in `.env`. Leads can then turn on notifications in **Settings**, per phone or browser. On an iPhone, add Race Control to the Home Screen first and open it from there.
 
-## Connect your Claude Code
+## Connect your agent
 
-Sign in, create a token in **Settings**, add its `export RACE_CONTROL_TOKEN=…` line to your shell profile, and copy the hook settings from **Connect Claude Code** into your project's `.claude/settings.json`. Your sessions then appear on the Pit wall. By default your agent carries on if Race Control is down; pick **Block** under "If Race Control is down" to stop tool calls instead (Claude Code 2.1.295+). With Block, a missing or revoked token also stops every tool call.
+Sign in, create a token in **Settings**, and add its `export RACE_CONTROL_TOKEN=…` line to your shell profile. Then pick your agent app in **Connect your agent** and follow its steps. Your sessions appear on the Pit wall.
+
+By default your agent carries on if Race Control is down. Pick **Block** under "If Race Control is down" to stop tool calls instead. With Block, a missing or revoked token also stops every tool call.
+
+### Claude Code
+
+Copy the hook settings into your project's `.claude/settings.json`. Block needs Claude Code 2.1.295 or later.
+
+### Codex
+
+1. Copy the hook settings into your project's `.codex/hooks.json`. You can commit it; there's no token in it.
+2. Start Codex from a terminal where `RACE_CONTROL_TOKEN` is set, and trust the project. Codex ignores a project's settings until you do.
+3. Type `/hooks` and approve Race Control's. **Until you do, Codex skips them without telling you.** Each person approves them once, and again whenever they change.
+
+Good to know:
+
+- If the hook itself times out in Codex (after 5 minutes), the tool call goes through, even with Block.
+- Race Control can't tell when a Codex command failed, so it looks like any other.
+- The hooks need `sh`, `curl` and `git`. They haven't been tried on Windows without WSL, or in the Codex desktop app.
 
 ### Let agents ask who's working on what (optional)
 
-Step 4 of **Connect Claude Code** has a snippet for Claude Code (`.mcp.json`) and one for Codex (`~/.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask, claim files and leave notes. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers, so Codex can ask but isn't seen yet.
+Step 4 has a snippet for Claude Code (`.mcp.json`) or Codex (`.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask, claim files and leave notes. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers.
 
-For Codex:
-
-- **One project only:** put the snippet in that project's `.codex/config.toml` instead, and trust the project in Codex. Codex ignores a project's settings until you do.
-- **The token** has to be in the environment Codex starts from. Start it from a terminal where `RACE_CONTROL_TOKEN` is set.
-- **Approvals:** Codex asks you before it removes a note, so `codex exec` can't do that on its own.
+Codex asks you before it removes a note, so `codex exec` can't do that on its own.
 
 ## Commands
 
