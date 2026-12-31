@@ -100,7 +100,7 @@ function AppSwitch({ value, connected, onChange }: { value: App; connected: Reco
           aria-checked={value === app}
           onClick={() => onChange(app)}
           className={cn(
-            'flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b-2 border-transparent px-4 py-2 text-left text-muted-foreground hover:text-foreground',
+            'flex min-h-14 flex-col justify-center gap-x-3 border-b-2 sm:flex-row sm:items-center sm:justify-between border-transparent px-4 py-2 text-left text-muted-foreground hover:text-foreground',
             value === app && 'border-f1 bg-white/5 text-foreground',
           )}
         >
