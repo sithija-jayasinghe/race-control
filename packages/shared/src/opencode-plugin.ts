@@ -118,12 +118,13 @@ async function post(event, body, { ms, signal, headers = {} }) {
   return decision;
 }
 
-/** Sends an event that needs no answer. Never gets in the agent's way. */
+/** Sends an event that needs no answer, and says whether it arrived. Never gets in the agent's way. */
 async function record(event, body, options) {
   try {
     await post(event, body, { ms: RECORD_MS, ...options });
+    return true;
   } catch {
-    // The agent carries on without it.
+    return false;
   }
 }
 
@@ -176,15 +177,14 @@ export default {
     const started = new Map();
     const working = new Set();
 
+    /** Only this event says which repo the session is in, so the next call tries again when it didn't arrive. */
+    async function sendStart(id) {
+      const headers = await repoHeaders(home);
+      const arrived = await record("SessionStart", { session_id: id, cwd: home, source: "startup" }, { signal: closing.signal, headers });
+      if (!arrived) started.delete(id);
+    }
     const start = (id) => {
-      if (!started.has(id)) {
-        started.set(
-          id,
-          repoHeaders(home).then((headers) =>
-            record("SessionStart", { session_id: id, cwd: home, source: "startup" }, { signal: closing.signal, headers }),
-          ),
-        );
-      }
+      if (!started.has(id)) started.set(id, sendStart(id));
       return started.get(id);
     };
 

@@ -31,6 +31,8 @@ let received: Received[];
 let answer: { status: number; body: string; hang?: boolean };
 /** Runs before PreToolUse is answered. */
 let held: Promise<void> | undefined;
+/** How many SessionStart events the fake Race Control fails to take. */
+let lostStarts: number;
 
 let hooks: { before: Hook; after: Hook };
 let cleanup: (() => Promise<void>) | undefined;
@@ -50,6 +52,7 @@ beforeEach(async () => {
   received = [];
   answer = { status: 200, body: '' };
   held = undefined;
+  lostStarts = 0;
   parents = {};
   server = createServer((request, response) => {
     let body = '';
@@ -58,6 +61,7 @@ beforeEach(async () => {
       if (answer.hang) return;
       if (request.method === 'GET') return void response.writeHead(404).end();
       received.push({ path: request.url!, headers: request.headers, body: JSON.parse(body) as Received['body'] });
+      if (request.url!.endsWith('/SessionStart') && lostStarts-- > 0) return void response.writeHead(500).end();
       if (!request.url!.endsWith('/PreToolUse')) return void response.end();
       void (held ?? Promise.resolve()).then(() => response.writeHead(answer.status).end(answer.body));
     });
@@ -150,6 +154,16 @@ describe('what the OpenCode plugin sends', () => {
     });
     expect(received[0]!.body).toMatchObject({ hook_event_name: 'SessionStart', session_id: 'ses_1', cwd: dir, plugin_version: OPENCODE_PLUGIN_VERSION });
     expect(received[1]!.body).toMatchObject({ hook_event_name: 'PreToolUse', session_id: 'ses_1', cwd: dir, tool_name: 'shell', tool_use_id: 'call_1' });
+  });
+
+  it('says which repo it is again when Race Control missed it', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    lostStarts = 1;
+    await load();
+    for (let i = 0; i < 3; i++) await hooks.before(call('shell', { command: 'ls' }));
+
+    expect(received.map((r) => r.path.slice('/hooks/'.length))).toEqual(['SessionStart', 'PreToolUse', 'SessionStart', 'PreToolUse', 'PreToolUse']);
+    expect(received[2]!.headers['x-race-control-repo-root']).toBe(dir);
   });
 
   it.each([
