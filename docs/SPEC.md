@@ -397,9 +397,10 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
   - A claim is refused, naming who has it, when a teammate holds the same path, something in it or something around it. A call claims all its paths or none. A whole repo can't be claimed, and each developer can hold 10 paths.
   - An agent with hooks is told about a claim on the first read or edit of a file it covers, once per session and claim, through the same `additionalContext` as Part 1. Agents without hooks find out when they ask or claim.
   - A developer's other agents are told too. To leave out the session that made the claim, the `claim` answer carries an id, and the `PostToolUse` hook for that call says which session got it. Only the id is read from the answer; the answer isn't stored.
+  - `release` isn't marked destructive, because it only ends the developer's own claims. Codex asks a person before every destructive tool, so an agent working alone couldn't release. `remove_note` stays destructive.
   - Leads can end any claim, developers their own. A claim doesn't end when its agent closes.
 - **Agents ask only when told to**, so the Connect panel has a line for `CLAUDE.md` or `AGENTS.md`.
-- **Limits:** only agents with Race Control's hooks (Claude Code) show up in answers. Codex can ask, but its own edits aren't seen yet. Codex support follows its docs and hasn't been tried with a real Codex. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
+- **Limits:** only agents with Race Control's hooks (Claude Code) show up in answers. Codex can ask, but its own edits aren't seen yet. Tried with a real Codex (0.180) on 2026-12-31: it and Claude Code see each other's notes and claims. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
 
 **Codex hooks (checked 2026-12-27):** Codex now has a `PreToolUse` hook that accepts `additionalContext` and `deny`, so Part 1 and the rules could cover it later. Its handlers are commands or MCP tools, not HTTP, each developer has to trust them, and edits arrive as `apply_patch` text.
 
