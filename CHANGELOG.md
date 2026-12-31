@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+**To use it with Codex:** pick Codex in **Connect your agent** in Settings and follow the steps. If you use Claude Code, your settings stay the same.
+
+### Added
+- **Codex shows up on the Pit wall.** Your rules, approvals, yellow flags, Team Radio and claims now cover its edits and commands, next to Claude Code's.
+- The Connect panel has a switch between Claude Code and Codex, and shows which of yours are connected. For Codex it gives a `.codex/hooks.json` you can commit. Each person approves the hooks once with `/hooks` in Codex; until then Codex skips them.
+
+### Changed
+- Codex's connection for asking who's working on what now goes in the project's `.codex/config.toml` instead of your home folder. One you already added keeps working.
+
 ## [0.7.1] - 2026-12-31
 
 Codex can release its own claims.
