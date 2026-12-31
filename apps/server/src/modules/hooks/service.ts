@@ -1,4 +1,5 @@
 import {
+  type Agent,
   bashChangesSchema,
   type EventDecision,
   type HookPayload,
@@ -128,6 +129,7 @@ async function checkRules(
 async function checkChanges(
   deps: Pick<AppDeps, 'db' | 'rules'>,
   teamId: string,
+  agent: Agent,
   payload: HookPayload<'PostToolUse'>,
   base: string | undefined,
   onWindows: boolean,
@@ -141,7 +143,7 @@ async function checkChanges(
   if (rules.length === 0) return none;
 
   const before = payload.tool_use_id
-    ? await repo.findToolCall(deps.db, teamId, payload.session_id, clean(payload.tool_use_id, 200)!)
+    ? await repo.findToolCall(deps.db, teamId, { agent, agentSessionId: payload.session_id }, clean(payload.tool_use_id, 200)!)
     : undefined;
   // A lead let the whole command through.
   if (before?.decision === 'allow') return none;
@@ -180,6 +182,8 @@ function cleanPayload<E extends IngestedHookEvent>(payload: HookPayload<E>): Hoo
 type Deps = Pick<AppDeps, 'db' | 'now' | 'bus' | 'rules' | 'approvals' | 'approvalWaitMs' | 'push'>;
 
 export type IngestOptions = {
+  /** Which agent app sent the event. */
+  agent?: Agent;
   /** Aborts a held tool call when the agent hangs up. */
   signal?: AbortSignal;
   /** The git top folder and remote, from the session hook's headers. */
@@ -195,9 +199,11 @@ function sessionHookRepo(cwd: string | undefined, headers: IngestOptions['repoHe
 /** The agent changed folder: only the session's repo changes. Nothing is shown as a step. */
 async function changeFolder(deps: Deps, auth: DevTokenAuth, payload: HookPayload<'CwdChanged'>, options: IngestOptions) {
   const cwd = payload.new_cwd ?? payload.cwd;
+  const { agent = 'claude_code' } = options;
   const sessionId = await repo.upsertSession(deps.db, {
     teamId: auth.teamId,
     userId: auth.userId,
+    agent,
     agentSessionId: payload.session_id,
     cwd: cwd ? hideHome(cwd).slice(0, 1000) : null,
     repo: sessionHookRepo(cwd, options.repoHeaders),
@@ -231,11 +237,12 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     await changeFolder(deps, auth, payload, options);
     return {};
   }
+  const { agent = 'claude_code' } = options;
   const now = deps.now();
   const repoUpdate = event === 'SessionStart';
   const known = repoUpdate
     ? sessionHookRepo(payload.cwd, options.repoHeaders)
-    : await repo.findSessionRepo(deps.db, auth.teamId, payload.session_id);
+    : await repo.findSessionRepo(deps.db, auth.teamId, { agent, agentSessionId: payload.session_id });
   const inRepo = eventRepo(known, payload.cwd);
   const stored = toStoredEvent(event, payload, inRepo?.root ?? payload.cwd);
   const repoKey = stored.target ? (inRepo?.key ?? null) : null;
@@ -249,7 +256,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const evaluation: Evaluation = toolCall ? await checkRules(deps, auth.teamId, toolCall, stored.target, { commands: shell.commands, writes }) : { shadow: [] };
   let missed: MissedRule[] = [];
   if (event === 'PostToolUse') {
-    const changes = await checkChanges(deps, auth.teamId, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd, isWindowsPath(received.cwd ?? ''));
+    const changes = await checkChanges(deps, auth.teamId, agent, payload as HookPayload<'PostToolUse'>, inRepo?.root ?? payload.cwd, isWindowsPath(received.cwd ?? ''));
     evaluation.shadow = changes.shadow;
     missed = changes.missed;
     if (missed.length > 0) stored.payload.missed = missed;
@@ -270,6 +277,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     const sessionId = await repo.upsertSession(tx, {
       teamId: auth.teamId,
       userId: auth.userId,
+      agent,
       agentSessionId: payload.session_id,
       cwd: payload.cwd ? hideHome(payload.cwd).slice(0, 1000) : null,
       repo: repoUpdate ? known : inRepo,

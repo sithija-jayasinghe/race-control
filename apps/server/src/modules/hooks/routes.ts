@@ -1,4 +1,4 @@
-import { hookPayloadSchemas, isIngestedHookEvent, REPO_REMOTE_HEADER, REPO_ROOT_HEADER, repoHeadersSchema } from '@race-control/shared';
+import { AGENT_HEADER, agentHeaderSchema, hookPayloadSchemas, isIngestedHookEvent, REPO_REMOTE_HEADER, REPO_ROOT_HEADER, repoHeadersSchema } from '@race-control/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../../app.ts';
@@ -38,6 +38,10 @@ export function hookRoutes(app: FastifyInstance, deps: AppDeps) {
         return reply.code(200).send();
       }
 
+      // Guessing would mix up two apps' sessions, so an unknown name is an error.
+      const agent = agentHeaderSchema.safeParse(request.headers[AGENT_HEADER]);
+      if (!agent.success) return reply.code(400).send({ error: 'unknown_agent' });
+
       const parsed = hookPayloadSchemas[event].safeParse(request.body);
       if (!parsed.success || parsed.data.hook_event_name !== event) {
         return reply.code(400).send({ error: 'invalid_payload' });
@@ -51,6 +55,7 @@ export function hookRoutes(app: FastifyInstance, deps: AppDeps) {
       // Only the session hook sends these; a bad value is dropped, never an error.
       const headers = repoHeadersSchema.parse(request.headers);
       const { permission, additionalContext } = await ingestHookEvent(deps, request.devAuth!, event, parsed.data, {
+        agent: agent.data,
         signal: hungUp.signal,
         repoHeaders: { root: headers[REPO_ROOT_HEADER], remote: headers[REPO_REMOTE_HEADER] },
       });
