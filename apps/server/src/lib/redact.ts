@@ -15,6 +15,8 @@ const MAX_TEXT = 300;
 
 type Pattern = { pattern: RegExp; replace: string | ((match: string, ...groups: string[]) => string) };
 
+// Commands can be 100,000 characters, so each pattern has to read the text about once. One that can start at
+// every letter of a long word and scan to its end each time blocks the server for seconds.
 const SECRET_PATTERNS: Pattern[] = [
   // Private keys, including a block cut off by truncation.
   {
@@ -35,16 +37,20 @@ const SECRET_PATTERNS: Pattern[] = [
   { pattern: /\bxox[abposr]-[A-Za-z0-9-]{10,}/g, replace: REDACTED },
   // Google API keys.
   { pattern: /\bAIza[0-9A-Za-z_-]{35}/g, replace: REDACTED },
-  // JSON Web Tokens.
-  { pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, replace: REDACTED },
-  // Credentials in URLs: scheme://user:password@host
-  { pattern: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi, replace: (_, scheme: string) => `${scheme}${REDACTED}@` },
-  // Authorization header values.
-  { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: (_, kind: string) => `${kind} ${REDACTED}` },
-  // name=value / name: value / --name value, where the name sounds secret.
+  // JSON Web Tokens. Checks for the three parts first, from the start of the word only.
   {
     pattern:
-      /((?:--?)?[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|auth|credential)[A-Za-z0-9_.-]*)(\s*[=:]\s*|\s+)(["']?)([^\s"'&;|]+)\3/gi,
+      /(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8})([A-Za-z0-9_-]*?)\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+    replace: (_, before: string) => `${before}${REDACTED}`,
+  },
+  // Credentials in URLs: scheme://user:password@host
+  { pattern: /(?<=[a-z0-9+.-]:\/\/)[^\s/:@]+:[^\s/@]+@/gi, replace: `${REDACTED}@` },
+  // Authorization header values.
+  { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: (_, kind: string) => `${kind} ${REDACTED}` },
+  // name=value / name: value / --name value, where the name sounds secret. Names are read whole, from their start.
+  {
+    pattern:
+      /(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|auth|credential))([A-Za-z0-9_.-]+)(\s*[=:]\s*|\s+)(["']?)([^\s"'&;|]+)\3/gi,
     replace: (match: string, name: string, sep: string, quote: string, value: string) => {
       // `--token` followed by another flag isn't a value; `auth/session.ts`-style paths have no separator.
       if (sep.trim() === '' && (!name.startsWith('-') || value.startsWith('-'))) return match;

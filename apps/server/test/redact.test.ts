@@ -53,6 +53,17 @@ describe('redactSecrets', () => {
   ])('leaves ordinary text alone: %s', (text) => {
     expect(redactSecrets(text)).toBe(text);
   });
+
+  it('hides a login in an address that follows other text', () => {
+    expect(redactSecrets('DB_postgres://nimal:hunter2@db/app')).toBe(`DB_postgres://${R}@db/app`);
+  });
+
+  it('reads very long words quickly, so one command never holds up the server', () => {
+    const start = performance.now();
+    for (const part of ['x', 'token', 'eyJabcdefgh.', '-eyJ', 'a.', 'http://']) redactSecrets(`echo ${part.repeat(100_000 / part.length)}`);
+    // Takes a few milliseconds. Reading a word again from each of its letters took several seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe('paths', () => {

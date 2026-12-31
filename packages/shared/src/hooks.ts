@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { agentSchema } from './enums.ts';
+import { agentSchema, type Agent } from './enums.ts';
 
 // Claude Code HTTP hook payloads (https://code.claude.com/docs/en/hooks, checked 2026-10-29).
 // Lenient on purpose: unknown fields are allowed, because Claude Code adds fields between versions.
@@ -99,9 +99,10 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
  * The session hook's command: asks git for the repo's top folder and remote (`upstream` first, so forks
  * match the team's repo), removes any `user:token@` from the remote, and posts the hook's JSON to Race
  * Control with both as headers. Output is discarded (SessionStart output would reach Claude) and it always
- * exits 0, so it can never get in the agent's way. Runs in Claude Code's current folder.
+ * exits 0, so it can never get in the agent's way. Runs in the agent's current folder. `agent` is only
+ * needed for apps other than Claude Code.
  */
-export function sessionHookCommand(url: string): string {
+export function sessionHookCommand(url: string, agent?: Agent): string {
   return [
     'r=$(git rev-parse --show-toplevel 2>/dev/null)',
     'u=$(git remote get-url upstream 2>/dev/null || git remote get-url origin 2>/dev/null)',
@@ -110,6 +111,7 @@ export function sessionHookCommand(url: string): string {
       'curl -sS -m 5 -o /dev/null -X POST',
       `-H "Authorization: Bearer $${TOKEN_ENV_VAR}"`,
       "-H 'Content-Type: application/json'",
+      ...(agent ? [`-H '${AGENT_HEADER}: ${agent}'`] : []),
       `-H "${REPO_ROOT_HEADER}: $r"`,
       `-H "${REPO_REMOTE_HEADER}: $u"`,
       `--data-binary @- ${shellQuote(url)}`,
@@ -154,6 +156,67 @@ export function buildHookSettings(hooksUrl: string, options: { failClosed?: bool
       PostToolUseFailure: toolHooks('PostToolUseFailure'),
       Stop: [{ hooks: [hook('Stop')] }],
       SessionEnd: [{ hooks: [hook('SessionEnd')] }],
+    },
+  };
+}
+
+/** What Codex shows its agent when a call is blocked because Race Control gave no usable answer. */
+export const CODEX_BLOCKED_REASON =
+  "Race Control could not check this call, so it was blocked. Either Race Control is down, or RACE_CONTROL_TOKEN is missing or revoked. Tell the user.";
+
+/**
+ * Codex runs a hook in the developer's own shell, which may not be a POSIX one (fish). A command it can't
+ * parse would let the call through, so `sh` always runs it.
+ */
+const inSh = (script: string) => `sh -c ${shellQuote(script)}`;
+
+/** Posts the hook's JSON to Race Control as Codex. `seconds` is how long to wait for the answer. */
+const codexPost = (url: string, seconds: number, output: string) =>
+  [
+    `curl -s -m ${seconds} ${output} -X POST`,
+    `-H "Authorization: Bearer $${TOKEN_ENV_VAR}"`,
+    '-H "Content-Type: application/json"',
+    `-H "${AGENT_HEADER}: codex"`,
+    `--data-binary @- ${/^[\w:/.-]+$/.test(url) ? url : shellQuote(url)}`,
+  ].join(' ');
+
+/** Records an event. The answer is discarded and it always exits 0, so it can't get in the agent's way. */
+function codexRecordCommand(url: string, seconds: number): string {
+  return inSh(`${codexPost(url, seconds, '-o /dev/null')} 2>/dev/null; exit 0`);
+}
+
+/**
+ * Asks Race Control about a tool call and prints its answer, but only a complete one with status 200:
+ * curl adds the status after the body. Anything else lets the call go ahead, or with `failClosed` blocks
+ * it (exit 2, with the reason on stderr).
+ */
+function codexDecisionCommand(url: string, failClosed: boolean): string {
+  // The server gives up on an approval after 4 minutes, curl after 290 s, and Codex after 300 s. The order
+  // matters: Codex lets the call go ahead when the hook itself times out.
+  const ask = codexPost(url, 290, '--connect-timeout 5 -w "%{http_code}"');
+  const otherwise = failClosed ? `echo "${CODEX_BLOCKED_REASON}" >&2; exit 2` : 'exit 0';
+  return inSh(`if o=$(${ask} 2>/dev/null) && [ "\${o%200}" != "$o" ]; then printf %s "\${o%200}"; else ${otherwise}; fi`);
+}
+
+/**
+ * Codex's `.codex/hooks.json` (https://learn.chatgpt.com/docs/hooks, checked 2026-12-31). Codex has no HTTP
+ * hooks, so curl sends them. Like Claude Code's settings it only names the token's environment variable, so
+ * it can be committed. Each developer approves the hooks once with `/hooks`, and again whenever a command
+ * here changes: until then Codex skips them silently. So don't change these commands without a good reason.
+ *
+ * With `failClosed`, a tool call is blocked when Race Control can't be reached or doesn't accept the token.
+ */
+export function buildCodexHookSettings(hooksUrl: string, options: { failClosed?: boolean } = {}) {
+  const base = hooksUrl.replace(/\/+$/, '');
+  const hook = (command: string, timeout: number) => [{ hooks: [{ type: 'command' as const, command, timeout }] }];
+  return {
+    hooks: {
+      SessionStart: hook(inSh(sessionHookCommand(`${base}/SessionStart`, 'codex')), 10),
+      PreToolUse: hook(codexDecisionCommand(`${base}/PreToolUse`, options.failClosed ?? false), 300),
+      PostToolUse: hook(codexRecordCommand(`${base}/PostToolUse`, 5), 10),
+      Stop: hook(codexRecordCommand(`${base}/Stop`, 5), 10),
+      // Codex allows at most 3 seconds here.
+      SessionEnd: hook(codexRecordCommand(`${base}/SessionEnd`, 2), 3),
     },
   };
 }
