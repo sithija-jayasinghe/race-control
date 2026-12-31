@@ -147,7 +147,7 @@ function Snippet({ label, text, wrap }: { label: string; text: string; wrap?: bo
       >
         {text}
       </pre>
-      <div className="absolute top-2 right-2">
+      <div className="absolute top-2 right-2 rounded-xl bg-background">
         <CopyButton text={text} label={label.toLowerCase()} />
       </div>
     </div>
@@ -212,7 +212,7 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
                 <p className="text-sm text-muted-foreground">
                   OpenCode works in the background and can't see your shell, so hand it the token there:
                 </p>
-                <Snippet label="Token commands" text={OPENCODE_TOKEN_COMMANDS} />
+                <Snippet label="Token commands" text={OPENCODE_TOKEN_COMMANDS} wrap />
               </>
             )}
           </Step>
