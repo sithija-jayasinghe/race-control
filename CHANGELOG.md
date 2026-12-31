@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - Codex's connection for asking who's working on what now goes in the project's `.codex/config.toml` instead of your home folder. One you already added keeps working.
 
+### Fixed
+- A command with a very long unbroken word, such as encoded data, no longer holds up the server for several seconds.
+
 ## [0.7.1] - 2026-12-31
 
 Codex can release its own claims.
