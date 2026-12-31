@@ -119,7 +119,8 @@ function buildServer(deps: AppDeps, auth: DevTokenAuth, agent: Agent | null, one
       title: 'Release files',
       description: "End your claim on files or folders, once you're done with them. Give the same paths you claimed.",
       inputSchema: z.object({ paths: claimPathsArg, repo: repoArg }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      // Not destructive: it only ends the developer's own claims. Codex asks a person before every destructive tool.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     (ask) => answer(() => releaseTool(deps, auth, ask)),
   );
