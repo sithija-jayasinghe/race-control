@@ -14,7 +14,7 @@ describe('empty track', () => {
     const steps = within(screen.getByRole('list', { name: 'Connect your agent' })).getAllByRole('listitem');
     expect(steps).toHaveLength(3);
     expect(within(steps[0]!).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', `/t/${TEAM.id}/settings`);
-    expect(within(steps[1]!).getByRole('link', { name: 'Connect Claude Code' })).toHaveAttribute(
+    expect(within(steps[1]!).getByRole('link', { name: 'Connect your agent' })).toHaveAttribute(
       'href',
       `/t/${TEAM.id}/settings#connect`,
     );

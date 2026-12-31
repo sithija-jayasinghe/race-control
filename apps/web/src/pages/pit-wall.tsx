@@ -98,10 +98,10 @@ function ConnectSteps({ hasToken, teamId }: { hasToken: boolean; teamId: string 
           </>
         )}
       </Step>
-      <Step number={2} title="Add Race Control's hooks to Claude Code">
-        Copy the settings from{' '}
+      <Step number={2} title="Add Race Control's hooks to your agent">
+        Copy the settings for Claude Code or Codex from{' '}
         <Link to={`/t/${teamId}/settings#connect`} className="text-foreground underline underline-offset-2">
-          Connect Claude Code
+          Connect your agent
         </Link>{' '}
         into your project.
       </Step>
