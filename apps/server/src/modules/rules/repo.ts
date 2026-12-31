@@ -83,7 +83,7 @@ export async function listRuleMatches(db: DbOrTx, teamId: string, since: Date) {
     .limit(20_000);
 }
 
-/** A team's latest tool calls since `since`: the tool, the stored (redacted) file path or command, and the files a command wrote. */
+/** A team's latest tool calls since `since`: the tool, the stored (redacted) file path or command, and the files a command or patch wrote. */
 export async function listRecentToolCalls(db: DbOrTx, teamId: string, since: Date) {
   return db
     .select({
@@ -97,7 +97,7 @@ export async function listRecentToolCalls(db: DbOrTx, teamId: string, since: Dat
         eq(events.teamId, teamId),
         eq(events.type, 'PreToolUse'),
         isNotNull(events.toolName),
-        isNotNull(events.target),
+        or(isNotNull(events.target), sql`${events.payloadRedacted} -> 'writes' is not null`),
         gte(events.createdAt, since),
       ),
     )
