@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - A command with a very long unbroken word, such as encoded data, no longer holds up the server for several seconds.
+- Code in the Connect panel no longer shows through the Copy button.
 
 ## [0.7.1] - 2026-12-31
 
