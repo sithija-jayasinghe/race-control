@@ -90,8 +90,11 @@ function readPaths(text: string): string[] | null {
 /** The files a patch adds, changes, deletes or moves (both names), as full paths when `cwd` is one. */
 export function patchFiles(text: string, cwd: string): PatchFiles {
   const paths = readPaths(text);
-  if (!paths) return UNREADABLE;
+  return paths ? fullPaths(paths, cwd) : UNREADABLE;
+}
 
+/** The files an edit names, as full paths when `cwd` is one. One that can't be trusted makes the list unreadable. */
+export function fullPaths(paths: string[], cwd: string): PatchFiles {
   const onWindows = isWindowsPath(cwd);
   const folder = agentPath(cwd, onWindows);
   const files = new Set<string>();
