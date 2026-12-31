@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { agentSchema } from './enums.ts';
+import { agentSchema, type Agent } from './enums.ts';
 
 // Claude Code HTTP hook payloads (https://code.claude.com/docs/en/hooks, checked 2026-10-29).
 // Lenient on purpose: unknown fields are allowed, because Claude Code adds fields between versions.
@@ -99,9 +99,10 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
  * The session hook's command: asks git for the repo's top folder and remote (`upstream` first, so forks
  * match the team's repo), removes any `user:token@` from the remote, and posts the hook's JSON to Race
  * Control with both as headers. Output is discarded (SessionStart output would reach Claude) and it always
- * exits 0, so it can never get in the agent's way. Runs in Claude Code's current folder.
+ * exits 0, so it can never get in the agent's way. Runs in the agent's current folder. `agent` is only
+ * needed for apps other than Claude Code.
  */
-export function sessionHookCommand(url: string): string {
+export function sessionHookCommand(url: string, agent?: Agent): string {
   return [
     'r=$(git rev-parse --show-toplevel 2>/dev/null)',
     'u=$(git remote get-url upstream 2>/dev/null || git remote get-url origin 2>/dev/null)',
@@ -110,6 +111,7 @@ export function sessionHookCommand(url: string): string {
       'curl -sS -m 5 -o /dev/null -X POST',
       `-H "Authorization: Bearer $${TOKEN_ENV_VAR}"`,
       "-H 'Content-Type: application/json'",
+      ...(agent ? [`-H '${AGENT_HEADER}: ${agent}'`] : []),
       `-H "${REPO_ROOT_HEADER}: $r"`,
       `-H "${REPO_REMOTE_HEADER}: $u"`,
       `--data-binary @- ${shellQuote(url)}`,
