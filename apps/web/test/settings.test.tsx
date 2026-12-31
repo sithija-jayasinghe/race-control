@@ -1,3 +1,4 @@
+import { buildOpenCodePlugin } from '@race-control/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -164,6 +165,33 @@ describe('connect your agent', () => {
     expect(screen.getByText(/Every tool call is blocked until it’s back/)).toHaveTextContent('If Codex itself gives up waiting');
   });
 
+  it('gives OpenCode a plugin file, and commands to hand it the token', async () => {
+    fakeServer({ signedIn: true });
+    openSettings();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('radio', { name: /^OpenCode/ }));
+
+    const plugin = await screen.findByLabelText('Plugin file');
+    expect(screen.getByText('.opencode/plugins/race-control.js')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'All my projects' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Hook settings')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy token commands' }));
+    expect(await navigator.clipboard.readText()).toBe(
+      'opencode service set env RACE_CONTROL_TOKEN "$RACE_CONTROL_TOKEN"\nopencode service restart',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Copy plugin file' }));
+    expect(await navigator.clipboard.readText()).toBe(buildOpenCodePlugin('http://api.test/hooks'));
+    await user.click(screen.getByRole('radio', { name: 'Block' }));
+    expect(plugin.textContent).toBe(buildOpenCodePlugin('http://api.test/hooks', { failClosed: true }));
+    expect(screen.getByText(/Every tool call is blocked until it’s back/)).toHaveTextContent(/missing or revoked\.$/);
+
+    expect(screen.getByText('opencode.jsonc')).toBeInTheDocument();
+    expect(screen.getByLabelText('Connection settings')).toHaveTextContent('Bearer {env:RACE_CONTROL_TOKEN}');
+    expect(screen.getByText('AGENTS.md')).toBeInTheDocument();
+  });
+
   it('shows how each app can ask about the team, without the token', async () => {
     fakeServer({ signedIn: true });
     openSettings();
@@ -184,7 +212,8 @@ describe('connect your agent', () => {
 
   it.each([
     ['claude_code', 'Claude Code', 'Codex'],
-    ['codex', 'Codex', 'Claude Code'],
+    ['codex', 'Codex', 'OpenCode'],
+    ['opencode', 'OpenCode', 'Claude Code'],
   ] as const)('confirms the connection only for the app that reported: %s', async (agent, mine, other) => {
     const server = fakeServer({ signedIn: true });
     server.state.sessions.set(TEAM.id, [agentSession({ agent })]);

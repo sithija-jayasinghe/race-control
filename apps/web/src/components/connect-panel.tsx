@@ -3,6 +3,8 @@ import {
   buildCodexHookSettings,
   buildCodexMcpSettings,
   buildHookSettings,
+  buildOpenCodeMcpSettings,
+  buildOpenCodePlugin,
   MCP_AGENT_NOTE,
   TOKEN_ENV_VAR,
   type Agent,
@@ -56,6 +58,7 @@ const DOWN_LABELS = { open: 'Carry on', closed: 'Block' };
 const APPS = {
   claude_code: {
     name: 'Claude Code',
+    hooksTitle: "Add Race Control's hooks",
     needs: 'macOS, Linux, WSL or Git Bash',
     blockNote: 'Needs Claude Code 2.1.295 or later.',
     start: 'Start Claude Code in that project',
@@ -64,11 +67,12 @@ const APPS = {
       note: 'In the project folder. You can commit it. Claude Code asks you to approve it once.',
       noteFile: 'CLAUDE.md',
     },
-    hooks: (url: string, failClosed: boolean) => buildHookSettings(url, { failClosed }),
+    hooks: (url: string, failClosed: boolean) => JSON.stringify(buildHookSettings(url, { failClosed }), null, 2),
     connection: (url: string) => JSON.stringify(buildClaudeMcpSettings(url), null, 2),
   },
   codex: {
     name: 'Codex',
+    hooksTitle: "Add Race Control's hooks",
     needs: 'macOS, Linux or WSL',
     blockNote: 'If Codex itself gives up waiting, the call still goes through.',
     start: 'Start Codex and approve the hooks',
@@ -77,8 +81,22 @@ const APPS = {
       note: "In the project folder. You can commit it; there's no token in it.",
       noteFile: 'AGENTS.md',
     },
-    hooks: (url: string, failClosed: boolean) => buildCodexHookSettings(url, { failClosed }),
+    hooks: (url: string, failClosed: boolean) => JSON.stringify(buildCodexHookSettings(url, { failClosed }), null, 2),
     connection: buildCodexMcpSettings,
+  },
+  opencode: {
+    name: 'OpenCode',
+    hooksTitle: "Add Race Control's plugin",
+    needs: 'OpenCode 2 and git',
+    blockNote: '',
+    start: 'Start OpenCode in that project',
+    ask: {
+      file: 'opencode.jsonc',
+      note: "In the project folder. You can commit it; there's no token in it.",
+      noteFile: 'AGENTS.md',
+    },
+    hooks: (url: string, failClosed: boolean) => buildOpenCodePlugin(url, { failClosed }),
+    connection: (url: string) => JSON.stringify(buildOpenCodeMcpSettings(url), null, 2),
   },
 } as const;
 type App = Extract<Agent, keyof typeof APPS>;
@@ -88,10 +106,15 @@ const CODEX_HOOKS = {
   note: "In the project folder. You can commit it; there's no token in it.",
 };
 
-/** The two apps side by side, like cars on a grid. Everything below the switch is for the chosen one. */
+const OPENCODE_PLUGIN_FILE = '.opencode/plugins/race-control.js';
+
+/** OpenCode runs in the background, where a shell's variables don't reach it. */
+const OPENCODE_TOKEN_COMMANDS = `opencode service set env ${TOKEN_ENV_VAR} "$${TOKEN_ENV_VAR}"\nopencode service restart`;
+
+/** The apps side by side, like cars on a grid. Everything below the switch is for the chosen one. */
 function AppSwitch({ value, connected, onChange }: { value: App; connected: Record<App, boolean>; onChange: (app: App) => void }) {
   return (
-    <div role="radiogroup" aria-label="Agent app" className="grid grid-cols-2 border-b border-glass-line">
+    <div role="radiogroup" aria-label="Agent app" className="grid grid-cols-3 border-b border-glass-line">
       {(Object.keys(APPS) as App[]).map((app) => (
         <button
           key={app}
@@ -100,11 +123,11 @@ function AppSwitch({ value, connected, onChange }: { value: App; connected: Reco
           aria-checked={value === app}
           onClick={() => onChange(app)}
           className={cn(
-            'flex min-h-14 flex-col justify-center gap-x-3 border-b-2 sm:flex-row sm:items-center sm:justify-between border-transparent px-4 py-2 text-left text-muted-foreground hover:text-foreground',
+            'flex min-h-14 flex-col justify-center gap-x-3 border-b-2 sm:flex-row sm:items-center sm:justify-between border-transparent px-3 py-2 text-left sm:px-4 text-muted-foreground hover:text-foreground',
             value === app && 'border-f1 bg-white/5 text-foreground',
           )}
         >
-          <span className="broadcast text-base">{APPS[app].name}</span>{' '}
+          <span className="broadcast text-xs whitespace-nowrap sm:text-base">{APPS[app].name}</span>{' '}
           <span className={cn('text-xs text-muted-foreground', connected[app] && 'text-flag-green')}>
             {connected[app] ? 'Connected' : 'Not yet'}
           </span>
@@ -150,7 +173,7 @@ function Step({ number, done, title, children }: { number: number; done: boolean
   );
 }
 
-/** How to connect Claude Code or Codex: token in the shell, hooks in a settings file, then start a session. */
+/** How to connect each agent app: token in the shell, hooks or a plugin in the project, then start a session. */
 export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: string }) {
   const setup = useHookSetup();
   const tokens = useTokens(teamId);
@@ -161,12 +184,17 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
 
   const app = APPS[selected];
   const isCodex = selected === 'codex';
+  const isOpenCode = selected === 'opencode';
   const hasToken = (tokens.data ?? []).some((t) => t.userId === myUserId);
   const mySessionIn = (agent: App) => (sessions.data ?? []).find((s) => s.userId === myUserId && s.agent === agent);
   const mySession = mySessionIn(selected);
-  const connected = { claude_code: Boolean(mySessionIn('claude_code')), codex: Boolean(mySessionIn('codex')) };
+  const connected = {
+    claude_code: Boolean(mySessionIn('claude_code')),
+    codex: Boolean(mySessionIn('codex')),
+    opencode: Boolean(mySessionIn('opencode')),
+  };
   const where = isCodex ? CODEX_HOOKS : LOCATIONS[location];
-  const hookSnippet = setup.data ? JSON.stringify(app.hooks(setup.data.hooksUrl, whenDown === 'closed'), null, 2) : '';
+  const hookSnippet = setup.data ? app.hooks(setup.data.hooksUrl, whenDown === 'closed') : '';
   const mcpSnippet = setup.data ? app.connection(setup.data.mcpUrl) : '';
 
   return (
@@ -179,16 +207,31 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
               Create a token above, add its <code className="font-mono text-xs">export {TOKEN_ENV_VAR}=…</code> line to
               your shell profile, then open a new terminal.
             </p>
+            {isOpenCode && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  OpenCode works in the background and can't see your shell, so hand it the token there:
+                </p>
+                <Snippet label="Token commands" text={OPENCODE_TOKEN_COMMANDS} />
+              </>
+            )}
           </Step>
 
-          <Step number={2} done={connected[selected]} title="Add Race Control's hooks">
-            {!isCodex && <Choice label="Where to add the hooks" options={LOCATION_LABELS} value={location} onChange={setLocation} />}
-            <p className="text-sm text-muted-foreground">
-              Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} If the file
-              already has settings, add the <code className="font-mono text-xs">hooks</code> part to it. When a session
-              starts, it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git and curl
-              ({app.needs}).
-            </p>
+          <Step number={2} done={connected[selected]} title={app.hooksTitle}>
+            {selected === 'claude_code' && <Choice label="Where to add the hooks" options={LOCATION_LABELS} value={location} onChange={setLocation} />}
+            {isOpenCode ? (
+              <p className="text-sm text-muted-foreground">
+                Save this as <code className="font-mono text-xs text-foreground">{OPENCODE_PLUGIN_FILE}</code> in the project
+                folder. You can commit it; there's no token in it. Needs {app.needs}.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} If the file
+                already has settings, add the <code className="font-mono text-xs">hooks</code> part to it. When a session
+                starts, it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git and curl
+                ({app.needs}).
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="text-sm text-muted-foreground">If Race Control is down</span>
               <Choice label="If Race Control is down" options={DOWN_LABELS} value={whenDown} onChange={setWhenDown} />
@@ -196,14 +239,14 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
             <p className="text-xs text-muted-foreground">
               {whenDown === 'open'
                 ? 'Agents carry on unchecked until it’s back.'
-                : `Every tool call is blocked until it’s back, and while a token is missing or revoked. ${app.blockNote}`}
+                : `Every tool call is blocked until it’s back, and while a token is missing or revoked. ${app.blockNote}`.trimEnd()}
             </p>
             {setup.isError && (
               <p role="alert" className="text-sm text-flag-red">
                 Couldn't load the settings. Reload the page to try again.
               </p>
             )}
-            {hookSnippet && <Snippet label="Hook settings" text={hookSnippet} />}
+            {hookSnippet && <Snippet label={isOpenCode ? 'Plugin file' : 'Hook settings'} text={hookSnippet} />}
           </Step>
 
           <Step number={3} done={connected[selected]} title={app.start}>
