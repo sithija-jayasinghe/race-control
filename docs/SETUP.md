@@ -51,9 +51,22 @@ Good to know:
 - Race Control can't tell when a Codex command failed, so it looks like any other.
 - The hooks need `sh`, `curl` and `git`. They haven't been tried on Windows without WSL, or in the Codex desktop app.
 
+### OpenCode
+
+Needs OpenCode 2 and git.
+
+1. OpenCode works in the background and can't see your shell, so hand it the token: `opencode service set env RACE_CONTROL_TOKEN "$RACE_CONTROL_TOKEN"`, then `opencode service restart`. Do both again whenever you change the token.
+2. Save the plugin as `.opencode/plugins/race-control.js` in your project. You can commit it; there's no token in it.
+3. Start OpenCode in that project.
+
+Good to know:
+
+- OpenCode uses one token for the whole computer, and keeps it in its own settings.
+- It has been tried with OpenCode 2.7.0 on macOS, using a scripted stand-in for the AI model. It hasn't been tried on Windows, in OpenCode's full-screen app or with a real AI model.
+
 ### Let agents ask who's working on what (optional)
 
-Step 4 has a snippet for Claude Code (`.mcp.json`) or Codex (`.codex/config.toml`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask, claim files and leave notes. Both use the same `RACE_CONTROL_TOKEN`. Only agents with the hooks above show up in the answers.
+Step 4 has a snippet for Claude Code (`.mcp.json`), Codex (`.codex/config.toml`) or OpenCode (`opencode.jsonc`), plus a line for `CLAUDE.md` or `AGENTS.md` that reminds the agent to ask, claim files and leave notes. They all use the same `RACE_CONTROL_TOKEN`. Only agents set up as above show up in the answers.
 
 Codex asks you before it removes a note, so `codex exec` can't do that on its own.
 
