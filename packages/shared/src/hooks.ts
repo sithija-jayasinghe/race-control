@@ -216,7 +216,16 @@ export function buildHookSettings(hooksUrl: string, options: { failClosed?: bool
       CwdChanged: [{ hooks: [command(sessionHookCommand(`${base}/CwdChanged`), SESSION_TIMEOUT)] }],
       // 300 s leaves room for a lead to answer an approval, which Race Control gives up on after 4 minutes.
       PreToolUse: [
-        { matcher: '*', hooks: [command(decisionHookCommand(`${base}/PreToolUse`, { failClosed: options.failClosed }), 300)] },
+        {
+          matcher: '*',
+          hooks: [
+            {
+              ...command(decisionHookCommand(`${base}/PreToolUse`, { failClosed: options.failClosed }), 300),
+              // The command blocks by itself (exit 2); this covers it never finishing or not starting at all.
+              ...(options.failClosed && { onFailure: 'block' as const }),
+            },
+          ],
+        },
       ],
       PostToolUse: toolHooks('PostToolUse'),
       PostToolUseFailure: toolHooks('PostToolUseFailure'),
