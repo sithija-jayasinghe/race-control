@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Documentation
+- The results of the solo trial are in `docs/TRIAL.md`. The README now lists two problems it found: the Claude desktop app may not have your token, and on Render some commands aren't checked.
+
 ## [0.8.0] - 2027-01-01
 
 Codex and OpenCode join Claude Code on the Pit wall.
