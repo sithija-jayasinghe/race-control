@@ -1,4 +1,4 @@
-import type { MissedRule } from '@race-control/shared';
+import { changedFilesSchema, type ChangedFilesView, type MissedRule } from '@race-control/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../../db/client.ts';
 import { events, sessions, users } from '../../db/schema.ts';
@@ -116,6 +116,12 @@ function claimedByFrom(payload: unknown): { claimedBy?: string } {
   return typeof name === 'string' ? { claimedBy: name } : {};
 }
 
+/** Files the agent had read that changed since, when this step carried that warning. */
+function changedFrom(payload: unknown): { changed?: ChangedFilesView } {
+  const parsed = changedFilesSchema.safeParse((payload as { changed?: unknown } | null)?.changed);
+  return parsed.success ? { changed: parsed.data } : {};
+}
+
 /** The files a patch or shell command on this step writes, and the rules it got past. */
 function filesFrom(payload: unknown): { writes?: string[]; missed?: MissedRule[] } {
   const { writes, missed } = (payload ?? {}) as { writes?: string[]; missed?: MissedRule[] };
@@ -144,6 +150,6 @@ export async function listSessionEvents(db: DbOrTx, teamId: string, sessionId: s
   const kept = rows.slice(0, limit).reverse();
   return {
     truncated,
-    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...claimedByFrom(payload), ...filesFrom(payload) })),
+    events: kept.map(({ payload, ...e }) => ({ ...e, createdAt: e.createdAt.toISOString(), detail: detailFrom(e.type, payload), radio: radioFrom(payload), ...claimedByFrom(payload), ...changedFrom(payload), ...filesFrom(payload) })),
   };
 }
