@@ -106,6 +106,9 @@ const CODEX_HOOKS = {
   note: "In the project folder. You can commit it; there's no token in it.",
 };
 
+/** Claude Code's `env` block reaches its hooks in the terminal and the desktop app, unlike a shell profile. */
+const CLAUDE_TOKEN_SETTINGS = JSON.stringify({ env: { [TOKEN_ENV_VAR]: 'rc_…' } }, null, 2);
+
 const OPENCODE_PLUGIN_FILE = '.opencode/plugins/race-control.js';
 
 /** OpenCode runs in the background, where a shell's variables don't reach it. */
@@ -183,6 +186,7 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
   const [whenDown, setWhenDown] = useState<keyof typeof DOWN_LABELS>('open');
 
   const app = APPS[selected];
+  const isClaude = selected === 'claude_code';
   const isCodex = selected === 'codex';
   const isOpenCode = selected === 'opencode';
   const hasToken = (tokens.data ?? []).some((t) => t.userId === myUserId);
@@ -202,11 +206,26 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
       <div id="connect" className="scroll-mt-24">
         <AppSwitch value={selected} connected={connected} onChange={setSelected} />
         <ol aria-label={`Connect ${app.name}`} className="space-y-5 p-4">
-          <Step number={1} done={hasToken} title="Put your token in your shell">
-            <p className="text-sm text-muted-foreground">
-              Create a token above, add its <code className="font-mono text-xs">export {TOKEN_ENV_VAR}=…</code> line to
-              your shell profile, then open a new terminal.
-            </p>
+          <Step number={1} done={hasToken} title={isClaude ? "Put your token in Claude Code's settings" : 'Put your token in your shell'}>
+            {isClaude ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Create a token above, then add it to the <code className="font-mono text-xs">env</code> block of{' '}
+                  <code className="font-mono text-xs text-foreground">~/.claude/settings.json</code> in your home folder. Claude
+                  Code reads it from there in the terminal and in the desktop app. Restart Claude Code afterwards.
+                </p>
+                <Snippet label="Token setting" text={CLAUDE_TOKEN_SETTINGS} />
+                <p className="text-sm text-muted-foreground">
+                  Never put the token in a project file that gets committed. If you already have an{' '}
+                  <code className="font-mono text-xs">env</code> block, add the line to it.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Create a token above, add its <code className="font-mono text-xs">export {TOKEN_ENV_VAR}=…</code> line to
+                your shell profile, then open a new terminal.
+              </p>
+            )}
             {isOpenCode && (
               <>
                 <p className="text-sm text-muted-foreground">
@@ -218,7 +237,7 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
           </Step>
 
           <Step number={2} done={connected[selected]} title={app.hooksTitle}>
-            {selected === 'claude_code' && <Choice label="Where to add the hooks" options={LOCATION_LABELS} value={location} onChange={setLocation} />}
+            {isClaude && <Choice label="Where to add the hooks" options={LOCATION_LABELS} value={location} onChange={setLocation} />}
             {isOpenCode ? (
               <p className="text-sm text-muted-foreground">
                 Save this as <code className="font-mono text-xs text-foreground">{OPENCODE_PLUGIN_FILE}</code> in the project
@@ -228,8 +247,8 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
               <p className="text-sm text-muted-foreground">
                 Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} If the file
                 already has settings, add the <code className="font-mono text-xs">hooks</code> part to it. When a session
-                starts, it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git and curl
-                ({app.needs}).
+                starts, it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git, curl
+                and base64 ({app.needs}).
               </p>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

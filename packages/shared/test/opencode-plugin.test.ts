@@ -28,6 +28,13 @@ let server: Server;
 let url: string;
 let received: Received[];
 /** What the fake Race Control says to PreToolUse. `hang` never answers anything. */
+/** The server unwraps the base64 envelope; so does this. The raw body must be one. */
+function decode(text: string): Received['body'] {
+  const envelope = JSON.parse(text) as { encoding?: string; data?: string };
+  if (envelope.encoding !== 'base64') throw new Error('Not an envelope: ' + text.slice(0, 80));
+  return JSON.parse(Buffer.from(envelope.data!, 'base64').toString('utf8')) as Received['body'];
+}
+
 let answer: { status: number; body: string; hang?: boolean };
 /** Runs before PreToolUse is answered. */
 let held: Promise<void> | undefined;
@@ -60,7 +67,7 @@ beforeEach(async () => {
     request.on('end', () => {
       if (answer.hang) return;
       if (request.method === 'GET') return void response.writeHead(404).end();
-      received.push({ path: request.url!, headers: request.headers, body: JSON.parse(body) as Received['body'] });
+      received.push({ path: request.url!, headers: request.headers, body: decode(body) });
       if (request.url!.endsWith('/SessionStart') && lostStarts-- > 0) return void response.writeHead(500).end();
       if (!request.url!.endsWith('/PreToolUse')) return void response.end();
       void (held ?? Promise.resolve()).then(() => response.writeHead(answer.status).end(answer.body));

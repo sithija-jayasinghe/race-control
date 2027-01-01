@@ -31,19 +31,26 @@ Run `pnpm push:keys` once and put both lines in `.env`. Leads can then turn on n
 
 ## Connect your agent
 
-Sign in, create a token in **Settings**, and add its `export RACE_CONTROL_TOKEN=…` line to your shell profile. Then pick your agent app in **Connect your agent** and follow its steps. Your sessions appear on the Pit wall.
+Sign in, create a token in **Settings**, then pick your agent app in **Connect your agent** and follow its steps. Your sessions appear on the Pit wall.
 
 By default your agent carries on if Race Control is down. Pick **Block** under "If Race Control is down" to stop tool calls instead. With Block, a missing or revoked token also stops every tool call.
 
 ### Claude Code
 
-Copy the hook settings into your project's `.claude/settings.json`. Block needs Claude Code 2.1.295 or later.
+1. Put your token in Claude Code's own settings, in the `env` block of `~/.claude/settings.json`: `{ "env": { "RACE_CONTROL_TOKEN": "rc_…" } }`. Claude Code then passes it to Race Control's hooks and its MCP connection without needing your shell profile. **Never put the token in a file that is committed**, such as the project's `.claude/settings.json`.
+2. Copy the hook settings into your project's `.claude/settings.json`. You can commit it; there's no token in it.
+
+If you used an older snippet, copy the new one: the hooks are now commands that post with `curl` and need `sh`, `curl`, `base64` and `git`. If the token is missing or refused, or Race Control can't be reached, Claude Code shows a "Race Control is NOT watching this session" warning when a session starts.
+
+This was tried with Claude Code 2.1.358 on macOS from the command line. It hasn't been tried in the Claude desktop app or on Windows.
 
 ### Codex
 
+The token goes in your shell profile: add `export RACE_CONTROL_TOKEN=…` to it.
+
 1. Copy the hook settings into your project's `.codex/hooks.json`. You can commit it; there's no token in it.
 2. Start Codex from a terminal where `RACE_CONTROL_TOKEN` is set, and trust the project. Codex ignores a project's settings until you do.
-3. Type `/hooks` and approve Race Control's. **Until you do, Codex skips them without telling you.** Each person approves them once, and again whenever they change.
+3. Type `/hooks` and approve Race Control's. **Until you do, Codex skips them without telling you.** Each person approves them once, and again whenever they change. **If you set Codex up before, approve again: the hooks changed.**
 
 Good to know:
 
@@ -53,7 +60,7 @@ Good to know:
 
 ### OpenCode
 
-Needs OpenCode 2 and git.
+Needs OpenCode 2 and git. If you saved the plugin before, save the new one.
 
 1. OpenCode works in the background and can't see your shell, so hand it the token: `opencode service set env RACE_CONTROL_TOKEN "$RACE_CONTROL_TOKEN"`, then `opencode service restart`. Do both again whenever you change the token.
 2. Save the plugin as `.opencode/plugins/race-control.js` in your project. You can commit it; there's no token in it.
