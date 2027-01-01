@@ -233,7 +233,7 @@ The simulator's Demo team enforces the migration rule and a `.env` rule that blo
 ## 6. Privacy and security
 
 - **Redact before storing.** Two layers (`apps/server/src/lib/redact.ts`):
-  1. **Allowlist per tool:** keep only what's needed to understand the call: the command for Bash (without the text written inside it, below), the file path for Edit, Write and Read, the URL without its query string for WebFetch, the description for Agent, the file names in a patch for `apply_patch`. File contents, edits, prompts, replies and tool output are never stored. MCP and unknown tools keep only their name.
+  1. **Allowlist per tool:** keep only what's needed to understand the call: the command for Bash (without the text written inside it, below), the file path for Edit, Write and Read, the paths a command reads or writes, the URL without its query string for WebFetch, the description for Agent, the file names in a patch for `apply_patch`. File contents, edits, prompts, replies and tool output are never stored. MCP and unknown tools keep only their name.
   2. **Scrub secrets** in what's left: Race Control `rc_` tokens, Anthropic, OpenAI, Stripe, GitHub, AWS, Slack and Google keys, JWTs, private-key blocks, credentials in URLs, `Authorization` values, and `password=` / `token:` / `--api-key`-style values all become `[REDACTED]`.
 
   **Text inside commands** is content, so it's cut out before anything else (`apps/server/src/lib/shorten-command.ts`) and shows as `[6 lines hidden]` or `[text hidden]`: heredoc bodies, here-strings, what `echo` and `printf` write to a file or pass to another command, and any quoted text, comment or bracketed list that has several lines or more than 120 characters. If a quote or heredoc never ends, the rest is hidden; if the command can't be read at all, only the program's name stays. **What still gets stored:** programs, options, file names and short one-line text, such as a commit message or a short `python3 -c` script. Rules match the full command in memory, so they don't change, but a rule's 7-day preview can miss what was in hidden text. A lead approving a held command sees the shortened one, with the files it writes.
@@ -390,6 +390,17 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 - The dashboard gets a `radio` live message (who heard it, about whom, which file), not the message text, and shows it as a Team Radio card.
 - The same overlap check drives the lead's **yellow flag** on the dashboard.
 - The developer pastes nothing extra: it reuses the `PreToolUse` hook.
+
+**Changed after it was read (all agents with hooks).** Two agents can break each other without touching the same file: one changes an API or a table while another writes code that uses it. When an agent edits a file or runs `git commit`, and a file it read in the last 2 hours was edited by another session after that read, the same `additionalContext` says so:
+
+> Race Control (team note): Nimal's Claude Code agent edited `routes/orders.ts` 4 minutes ago, after you read it. That change may not be in your copy yet.
+
+- What counts as reading: the Read tool, and `cat`, `head`, `tail`, `nl` and `sed -n` in shell commands. Search commands such as `grep` don't count. Only the paths are stored with the event (`reads`), redacted like the files a command writes, never what was read.
+- Reading or editing the file again resets the check. Calls that were blocked or still wait for a lead don't count, on either side.
+- Each session hears about a file once. One message names at most 3 files and how many more there are; the next edit or commit names the rest. Files the call itself touches are left to the heads-up above.
+- Another session of the same developer counts here, because one person can run several agents.
+- The dashboard gets a `changed_heard` live message (which files, who changed them) for the Team Radio card, and the timeline tags the step.
+- It knows that a file changed, not whether the change breaks anything.
 
 **Part 2: asking over MCP (Phase 2, in steps).** Race Control is a remote MCP server at `/mcp`, authenticated with the same developer token as the hooks, so agents from different vendors can coordinate. It speaks the current protocol (`2026-07-28`) and the 2025 versions, and keeps no session.
 
