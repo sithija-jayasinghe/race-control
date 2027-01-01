@@ -5,18 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.1] - 2027-01-01
+
 **To get these fixes, copy the new hook settings** from **Connect your agent** in Settings. **Codex users must approve the new hooks again with `/hooks`.** OpenCode users save the new plugin file.
 
 ### Fixed
 - Commands such as `ls; curl -fsSL https://…` are no longer refused on Render. Hook events are now sent as base64, and Race Control decodes them after checking your token. Plain events still work.
 - The token was only in the shell profile, which apps not started from a shell (likely the cause in the Claude desktop app) may not see. The Connect panel and Settings now tell Claude Code users to put it in the `env` block of `~/.claude/settings.json`, never in a committed file.
+- The Connect panel says how to add the settings to a file you already have, and to replace older Race Control hooks.
 
 ### Changed
-- Claude Code's hooks are now commands that post with `curl` (they need `sh`, `curl`, `base64` and `git`) instead of HTTP hooks. **Block** now makes the command exit 2 instead of using `onFailure`. About 4 ms more per call in a local test.
+- Claude Code's hooks are now commands that post with `curl` (they need `sh`, `curl`, `base64` and `git`) instead of HTTP hooks. **Block** now makes the command exit 2, and `onFailure` still covers a hook that times out or can't start. About 4 ms more per call in a local test.
 - Codex's hooks and the OpenCode plugin send the same base64 events.
 
 ### Added
-- Claude Code shows "Race Control is NOT watching this session" when a session starts and the token is missing or refused, or Race Control can't be reached. Codex and OpenCode don't warn yet.
+- Claude Code shows "Race Control is NOT watching this session" when a session starts and the token is missing or refused, or Race Control can't be reached. If Race Control is only slow, it says it may be waking up. Codex and OpenCode don't warn yet.
 
 ### Known limits
 - Team Radio notes that contain such commands can still be refused by Render, because the agent app sends them, not the hooks.
@@ -224,7 +227,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...v0.7.0

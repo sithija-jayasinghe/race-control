@@ -40,7 +40,9 @@ By default your agent carries on if Race Control is down. Pick **Block** under "
 1. Put your token in Claude Code's own settings, in the `env` block of `~/.claude/settings.json`: `{ "env": { "RACE_CONTROL_TOKEN": "rc_…" } }`. Claude Code then passes it to Race Control's hooks and its MCP connection without needing your shell profile. **Never put the token in a file that is committed**, such as the project's `.claude/settings.json`.
 2. Copy the hook settings into your project's `.claude/settings.json`. You can commit it; there's no token in it.
 
-If you used an older snippet, copy the new one: the hooks are now commands that post with `curl` and need `sh`, `curl`, `base64` and `git`. If the token is missing or refused, or Race Control can't be reached, Claude Code shows a "Race Control is NOT watching this session" warning when a session starts.
+If you already have either file, keep what's in it: add `env` and `hooks` next to your other settings. If there is already a `hooks` block, merge ours into it event by event, adding to an event's list if it's already there. A second `hooks` key would silently switch one of them off.
+
+If you used an older snippet, replace those Race Control hooks with the new ones: the hooks are now commands that post with `curl` and need `sh`, `curl`, `base64` and `git`. If the token is missing or refused, or Race Control can't be reached, Claude Code shows a "Race Control is NOT watching this session" warning when a session starts. If Race Control takes more than 12 seconds to answer, it says so instead: a free Render service takes about a minute to wake up, so wait and start a new session.
 
 This was tried with Claude Code 2.1.358 on macOS from the command line. It hasn't been tried in the Claude desktop app or on Windows.
 

@@ -43,7 +43,10 @@ describe('buildHookSettings', () => {
     expect(closed.hooks.PreToolUse[0]!.hooks[0]!.command).toContain('exit 2');
     // Only tool calls are stopped; recording what happened afterwards never blocks anything.
     expect(JSON.stringify({ ...closed.hooks, PreToolUse: [] })).not.toContain('exit 2');
-    expect(JSON.stringify(closed)).not.toContain('onFailure');
+    // If the hook itself times out or can't start, Claude Code would otherwise let the call through.
+    expect(closed.hooks.PreToolUse[0]!.hooks[0]).toMatchObject({ onFailure: 'block' });
+    expect(JSON.stringify({ ...closed.hooks, PreToolUse: [] })).not.toContain('onFailure');
+    expect(JSON.stringify(settings)).not.toContain('onFailure');
   });
 
   it('asks git which repo this is when a session starts or changes folder, and warns only when it starts', () => {

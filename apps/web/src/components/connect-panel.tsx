@@ -216,8 +216,9 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
                 </p>
                 <Snippet label="Token setting" text={CLAUDE_TOKEN_SETTINGS} />
                 <p className="text-sm text-muted-foreground">
-                  Never put the token in a project file that gets committed. If you already have an{' '}
-                  <code className="font-mono text-xs">env</code> block, add the line to it.
+                  Already have this file? Keep everything in it: add <code className="font-mono text-xs">env</code> next to
+                  your other settings, or just the token line if there's an <code className="font-mono text-xs">env</code>{' '}
+                  block. Never put the token in a project file that gets committed.
                 </p>
               </>
             ) : (
@@ -245,10 +246,16 @@ export function ConnectPanel({ teamId, myUserId }: { teamId: string; myUserId: s
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} If the file
-                already has settings, add the <code className="font-mono text-xs">hooks</code> part to it. When a session
+                Add this to <code className="font-mono text-xs text-foreground">{where.file}</code>. {where.note} When a session
                 starts, it asks <code className="font-mono text-xs">git</code> which repo you're in, so it needs git, curl
                 and base64 ({app.needs}).
+              </p>
+            )}
+            {!isOpenCode && (
+              <p className="text-sm text-muted-foreground">
+                Already have this file? Keep your other settings. If it has a{' '}
+                <code className="font-mono text-xs">hooks</code> block, merge these into it, event by event; don't paste a
+                second block. Replace any older Race Control hooks.
               </p>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
