@@ -4,7 +4,8 @@ import { pythonWrites } from './python-writes.ts';
 import { toPosixPath } from './windows-paths.ts';
 
 // Which files a shell command writes to, so file rules also cover edits made through Bash, and which commands
-// it runs, so command rules see through `sudo`, `sh -c` and the like (SPEC section 5).
+// it runs, so command rules see through `sudo`, `sh -c` and the like (SPEC section 5). Also which files it
+// prints, so Team Radio knows what an agent that reads through the shell has seen (SPEC section 12).
 //
 // This reads a command, it never runs one. It understands redirects and the usual file commands, follows
 // `cd` and simple variables, and skips anything it can't work out (`> $(…)`, a script that writes files
@@ -282,6 +283,8 @@ type State = {
 
 type Context = {
   files: Set<string>;
+  /** Files it prints. */
+  reads: Set<string>;
   commands: Map<string, ShellCommand>;
   /** Characters of command text that can still be returned. */
   room: { inner: number; outer: number };
@@ -367,9 +370,10 @@ function copyTargets(args: string[], valued: string, valuedLong: string[]): { so
   return { sources, written: intoFolder ? sources.map((s) => `${to}/${posix.basename(s)}`) : [to] };
 }
 
-/** `sed -i` and `perl -i`: the files edited in place. */
-function inPlaceTargets(command: string, args: string[]): string[] {
+/** The files `sed` and `perl` work on: edited in place with `-i`, or only printed from with `sed -n`. */
+function scriptTargets(command: string, args: string[]): { edited: string[]; printed: string[] } {
   let inPlace = false;
+  let quiet = false;
   let script = false;
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
@@ -380,6 +384,7 @@ function inPlaceTargets(command: string, args: string[]): string[] {
     }
     if (arg.startsWith('--')) {
       if (/^--in-place(?:=|$)/.test(arg)) inPlace = true;
+      if (arg === '--quiet' || arg === '--silent') quiet = true;
       if (/^--(?:expression|file)(?:=|$)/.test(arg)) {
         script = true;
         if (!arg.includes('=')) i++;
@@ -387,6 +392,7 @@ function inPlaceTargets(command: string, args: string[]): string[] {
     } else if (arg.startsWith('-') && arg.length > 1) {
       for (let j = 1; j < arg.length; j++) {
         const flag = arg[j]!;
+        if (flag === 'n') quiet = true;
         if (flag === 'i') {
           inPlace = true;
           // macOS sed takes the backup suffix as its own argument: `sed -i '' …`, `sed -i .bak …`.
@@ -404,8 +410,8 @@ function inPlaceTargets(command: string, args: string[]): string[] {
       }
     } else rest.push(arg);
   }
-  if (!inPlace) return [];
-  return script ? rest : rest.slice(1);
+  const files = script ? rest : rest.slice(1);
+  return { edited: inPlace ? files : [], printed: quiet && !inPlace ? files : [] };
 }
 
 function gitTargets(args: string[]): { folder?: string; files: string[] } {
@@ -434,13 +440,13 @@ function gitTargets(args: string[]): { folder?: string; files: string[] } {
   return { folder, files: [] };
 }
 
-function addFile(ctx: Context, state: State, written: string) {
-  const path = toPosixPath(written);
-  if (!path || path.startsWith('/dev/') || path.length > MAX_PATH || ctx.files.size >= MAX_FILES) return;
+function addFile(ctx: Context, state: State, named: string, to = ctx.files) {
+  const path = toPosixPath(named);
+  if (!path || path.startsWith('/dev/') || path.length > MAX_PATH || to.size >= MAX_FILES) return;
   const absolute = path.startsWith('/') || path === '~' || path.startsWith('~/');
   if (!absolute && state.cwd === null) return;
   const full = posix.normalize(absolute ? path : posix.join(state.cwd!, path)).replace(/(.)\/$/, '$1');
-  if (full !== '.' && full.length <= MAX_PATH) ctx.files.add(full);
+  if (full !== '.' && full.length <= MAX_PATH) to.add(full);
 }
 
 /** Notes a command and the ones inside it. `forms` go from the outermost to the innermost. */
@@ -654,6 +660,8 @@ function runArgs(
   spend(ctx, argv.length);
   addCommand(ctx, forms, options.typed);
   const add = (paths: string[], from = state) => paths.forEach((path) => addFile(ctx, from, path));
+  // `-` is what's piped in.
+  const addRead = (paths: string[]) => paths.filter((path) => path !== '-').forEach((path) => addFile(ctx, state, path, ctx.reads));
 
   if (SHELLS.has(name)) {
     const at = args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
@@ -699,12 +707,25 @@ function runArgs(
       add(args.filter((arg) => arg.startsWith('of=')).map((arg) => arg.slice(3)));
       return;
     case 'sed':
-    case 'gsed':
-      add(inPlaceTargets('sed', args));
+    case 'gsed': {
+      const { edited, printed } = scriptTargets('sed', args);
+      add(edited);
+      addRead(printed);
+      return;
+    }
+    case 'cat':
+      addRead(parseArgs(args).rest);
+      return;
+    case 'nl':
+      addRead(parseArgs(args, 'bdfhilnsvw').rest);
+      return;
+    case 'head':
+    case 'tail':
+      addRead(parseArgs(args, 'nc', ['lines', 'bytes']).rest);
       return;
     case 'perl':
     case 'ruby':
-      add(inPlaceTargets(name, args));
+      add(scriptTargets(name, args).edited);
       return;
     case 'cp':
     case 'gcp':
@@ -797,15 +818,16 @@ type ReadOptions = { cwd?: string; root?: string | null };
 
 /**
  * What a shell command would do. `writes`: the files it would write, change or delete, as full paths when
- * `cwd` is known and relative ones otherwise. `commands`: every command it would run. `root` is the repo's
+ * `cwd` is known and relative ones otherwise. `reads`: the files it would print with `cat`, `head`, `tail`,
+ * `nl` or `sed -n`, the same way. `commands`: every command it would run. `root` is the repo's
  * top folder. `unreadable`: it applies a patch that may change more files than `writes` has. Never throws:
  * on anything unexpected it returns what it has found so far.
  */
-export function readShell(command: string, options: ReadOptions = {}): { writes: string[]; commands: ShellCommand[]; unreadable: boolean } {
+export function readShell(command: string, options: ReadOptions = {}): { writes: string[]; reads: string[]; commands: ShellCommand[]; unreadable: boolean } {
   const { cwd } = options;
   const home = /^(?:(?:\/[a-z])?\/Users|\/home)\/[^/]+/i.exec(cwd ?? '')?.[0] ?? '~';
   const root = options.root?.replace(/^~(?=\/|$)/, () => home) ?? cwd;
-  const ctx: Context = { files: new Set(), commands: new Map(), room: { inner: MAX_COMMANDS_TEXT, outer: MAX_COMMANDS_TEXT }, home, root, work: 0, unreadable: false };
+  const ctx: Context = { files: new Set(), reads: new Set(), commands: new Map(), room: { inner: MAX_COMMANDS_TEXT, outer: MAX_COMMANDS_TEXT }, home, root, work: 0, unreadable: false };
   try {
     runScript(ctx, { cwd: cwd ?? '.', previous: null, vars: new Map() }, command.slice(0, MAX_LENGTH), 0);
   } catch {
@@ -813,7 +835,7 @@ export function readShell(command: string, options: ReadOptions = {}): { writes:
     ctx.unreadable ||= PATCHES.test(command);
   }
   const cut = command.length > MAX_LENGTH && PATCHES.test(command);
-  return { writes: [...ctx.files], commands: [...ctx.commands.values()], unreadable: ctx.unreadable || cut };
+  return { writes: [...ctx.files], reads: [...ctx.reads], commands: [...ctx.commands.values()], unreadable: ctx.unreadable || cut };
 }
 
 /** Just the files: see `readShell`. */

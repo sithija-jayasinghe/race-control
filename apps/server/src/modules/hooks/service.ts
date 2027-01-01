@@ -9,12 +9,12 @@ import {
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
 import type { PatchFiles } from '../../lib/patch-files.ts';
-import { errorHeadline, hideHome, recordPatch, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
+import { errorHeadline, hideHome, recordFiles, recordPatch, recordToolCall, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
 import { readShell, type ShellCommand } from '../../lib/shell-writes.ts';
 import { storable } from '../../lib/storable.ts';
 import { agentPath, isWindowsPath, toPosixPath } from '../../lib/windows-paths.ts';
-import { editedFiles, findYellowFlags } from '../flags/repo.ts';
+import { editedFiles, findYellowFlags, isRepoFile } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
 import { linkClaims } from '../claims/repo.ts';
@@ -148,7 +148,7 @@ async function checkChanges(
   // A lead let the whole command through.
   if (before?.decision === 'allow') return none;
   const changed = diff.changedFiles.map((path) => agentPath(path, onWindows));
-  const found = rulesOnChanges(rules, recordWrites(changed, base), before?.writes ?? []);
+  const found = rulesOnChanges(rules, recordFiles(changed, base), before?.writes ?? []);
   return {
     missed: found.filter(({ rule }) => rule.mode === 'enforce').map(({ rule, file }) => ({ rule: rule.name, file })),
     shadow: found.filter(({ rule }) => rule.mode === 'shadow').map(({ rule }) => rule),
@@ -250,15 +250,18 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const inRepo = eventRepo(known, payload.cwd);
   const base = inRepo?.root ?? payload.cwd;
   const { patch, patchesInShell = false } = options;
-  const patched = patch && recordWrites(patch.files, base);
+  const patched = patch && recordFiles(patch.files, base);
   const stored = toStoredEvent(event, payload, base, patched);
   const repoKey = stored.target || patched?.length ? (inRepo?.key ?? null) : null;
 
   const toolCall = event === 'PreToolUse' ? (payload as HookPayload<'PreToolUse'>) : null;
   const command = toolCall && bashCommand(toolCall);
-  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], commands: [], unreadable: false };
-  const writes = toolCall && patched ? patched : recordWrites(shell.writes, base);
+  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], reads: [], commands: [], unreadable: false };
+  const writes = toolCall && patched ? patched : recordFiles(shell.writes, base);
   if (writes.length > 0) stored.payload.writes = writes;
+  // What the agent has seen, for Team Radio. Files outside the repo are nobody's business.
+  const reads = recordFiles(shell.reads, base).filter(isRepoFile);
+  if (reads.length > 0) stored.payload.reads = reads;
 
   const evaluation: Evaluation = toolCall
     ? await checkRules(deps, auth.teamId, toolCall, stored.target, { commands: shell.commands, writes, unreadable: patch?.unreadable ?? (patchesInShell && shell.unreadable) })

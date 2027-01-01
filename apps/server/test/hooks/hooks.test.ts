@@ -75,6 +75,28 @@ describe('text written inside a command', () => {
   });
 });
 
+describe('files a shell command reads', () => {
+  const readsOf = async (event: string, command: string) => {
+    await hook(event, { tool_name: 'Bash', tool_input: { command }, tool_use_id: 'u1' });
+    return ((await allEvents()).at(-1)!.payloadRedacted as { reads?: string[] }).reads;
+  };
+
+  it('keeps their paths from the repo’s top folder, and nothing outside it', async () => {
+    expect(await readsOf('PreToolUse', `sed -n '1,80p' ${CWD}/src/a.ts && cat src/b.ts /etc/hosts ~/notes.md ../other/c.ts node_modules/x/index.js src/*.ts`)).toEqual(['src/a.ts', 'src/b.ts']);
+  });
+
+  it('hides secrets in their names', async () => {
+    const key = `sk_live_${'51HxDemoKeyAbCdEfGh'}`;
+    expect(JSON.stringify(await readsOf('PreToolUse', `cat logs/${key}.txt`))).not.toContain(key);
+  });
+
+  it('are left out when there are none, and when the command has finished', async () => {
+    expect(await readsOf('PreToolUse', 'pnpm test')).toBeUndefined();
+    t.clock.advance(1000);
+    expect(await readsOf('PostToolUse', 'cat src/a.ts')).toBeUndefined();
+  });
+});
+
 describe('authentication', () => {
   it('refuses requests without a valid token', async () => {
     expect((await hook('PreToolUse', { tool_name: 'Bash', tool_input: {} }, null)).statusCode).toBe(401);
