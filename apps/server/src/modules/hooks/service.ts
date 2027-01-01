@@ -9,16 +9,17 @@ import {
 } from '@race-control/shared';
 import type { AppDeps } from '../../app.ts';
 import type { PatchFiles } from '../../lib/patch-files.ts';
-import { errorHeadline, hideHome, recordPatch, recordToolCall, recordWrites, redactSecrets } from '../../lib/redact.ts';
+import { errorHeadline, hideHome, recordFiles, recordPatch, recordToolCall, redactSecrets } from '../../lib/redact.ts';
 import { eventRepo, repoFromCwd, repoFromHeaders, type RepoContext } from '../../lib/repo.ts';
 import { readShell, type ShellCommand } from '../../lib/shell-writes.ts';
 import { storable } from '../../lib/storable.ts';
 import { agentPath, isWindowsPath, toPosixPath } from '../../lib/windows-paths.ts';
-import { editedFiles, findYellowFlags } from '../flags/repo.ts';
+import { editedFiles, findYellowFlags, isRepoFile } from '../flags/repo.ts';
 import { insertApproval } from '../approvals/repo.ts';
 import { holdForApproval } from '../approvals/service.ts';
 import { linkClaims } from '../claims/repo.ts';
 import { claimCallFrom, claimMessage, findClaimToHear } from '../claims/service.ts';
+import { changedMessage, changedView, commits, findChangedFiles } from '../radio/changed.ts';
 import { findTeamRadio, radioMessage, radioName } from '../radio/service.ts';
 import { evaluateRules, rulesOnChanges, type Evaluation } from '../rules/match.ts';
 import { findSessionView, serializeSession } from '../sessions/repo.ts';
@@ -148,7 +149,7 @@ async function checkChanges(
   // A lead let the whole command through.
   if (before?.decision === 'allow') return none;
   const changed = diff.changedFiles.map((path) => agentPath(path, onWindows));
-  const found = rulesOnChanges(rules, recordWrites(changed, base), before?.writes ?? []);
+  const found = rulesOnChanges(rules, recordFiles(changed, base), before?.writes ?? []);
   return {
     missed: found.filter(({ rule }) => rule.mode === 'enforce').map(({ rule, file }) => ({ rule: rule.name, file })),
     shadow: found.filter(({ rule }) => rule.mode === 'shadow').map(({ rule }) => rule),
@@ -224,7 +225,7 @@ async function changeFolder(deps: Deps, auth: DevTokenAuth, payload: HookPayload
  * Records one hook event for the token's team and developer, applying the team's rules to tool calls.
  * A tool call that needs a lead is held here until one decides, the wait runs out, or `signal` aborts.
  * Also returns a Team Radio heads-up when someone else on the team recently edited the file the agent is
- * about to work on.
+ * about to work on, or changed a file it read before.
  *
  * Files are matched by repo and path from the repo's top folder. The session hook says which repo the
  * agent is in (see lib/repo.ts); events in a folder outside it fall back to the folder name.
@@ -250,15 +251,18 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   const inRepo = eventRepo(known, payload.cwd);
   const base = inRepo?.root ?? payload.cwd;
   const { patch, patchesInShell = false } = options;
-  const patched = patch && recordWrites(patch.files, base);
+  const patched = patch && recordFiles(patch.files, base);
   const stored = toStoredEvent(event, payload, base, patched);
   const repoKey = stored.target || patched?.length ? (inRepo?.key ?? null) : null;
 
   const toolCall = event === 'PreToolUse' ? (payload as HookPayload<'PreToolUse'>) : null;
   const command = toolCall && bashCommand(toolCall);
-  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], commands: [], unreadable: false };
-  const writes = toolCall && patched ? patched : recordWrites(shell.writes, base);
+  const shell = command ? readShell(command, { cwd: payload.cwd, root: inRepo?.root }) : { writes: [], reads: [], commands: [], unreadable: false };
+  const writes = toolCall && patched ? patched : recordFiles(shell.writes, base);
   if (writes.length > 0) stored.payload.writes = writes;
+  // What the agent has seen, for Team Radio. Files outside the repo are nobody's business.
+  const reads = recordFiles(shell.reads, base).filter(isRepoFile);
+  if (reads.length > 0) stored.payload.reads = reads;
 
   const evaluation: Evaluation = toolCall
     ? await checkRules(deps, auth.teamId, toolCall, stored.target, { commands: shell.commands, writes, unreadable: patch?.unreadable ?? (patchesInShell && shell.unreadable) })
@@ -318,6 +322,12 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
         ? await findClaimToHear(tx, { teamId: auth.teamId, sessionId, repoKey, targets, now })
         : null;
     if (claim) stored.payload.claim = { id: claim.id, name: radioName(claim) };
+    // What it's building on may have moved: asked when it edits or commits, not on every read.
+    const changed =
+      toolCall && decision !== 'deny' && repoKey && (edited.length > 0 || commits(shell.commands))
+        ? await findChangedFiles(tx, { teamId: auth.teamId, sessionId, repoKey, current: [...reads, ...(radio ? [radio.target] : [])], now })
+        : null;
+    if (changed) stored.payload.changed = changedView(changed);
     // The answer to a session's own `claim` call says which claims are its own.
     const claimCall = event === 'PostToolUse' ? claimCallFrom(stored.toolName ?? undefined, (payload as HookPayload<'PostToolUse'>).tool_response) : null;
     if (claimCall) await linkClaims(tx, auth.teamId, auth.userId, claimCall, sessionId);
@@ -335,7 +345,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     });
     const approvalId =
       rule && decision === 'pending' ? await insertApproval(tx, { teamId: auth.teamId, sessionId, eventId, ruleId: rule.id, now }) : null;
-    return { sessionId, eventId, radio, claim, approvalId };
+    return { sessionId, eventId, radio, claim, changed, approvalId };
   });
 
   // Tell the team's dashboards, after the data is saved. Only redacted metadata goes out.
@@ -368,7 +378,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
   };
   if (decision !== 'pending') await publishFlags();
 
-  let additionalContext: string | undefined;
+  const heardMessages: string[] = [];
   if (ids.radio && inRepo) {
     deps.bus.publish(auth.teamId, {
       type: 'radio',
@@ -381,7 +391,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
         createdAt: now.toISOString(),
       },
     });
-    additionalContext = radioMessage(ids.radio.about, ids.radio.target, now);
+    heardMessages.push(radioMessage(ids.radio.about, ids.radio.target, now));
   }
 
   if (ids.claim) {
@@ -390,9 +400,17 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
       type: 'claim_heard',
       heard: { eventId: ids.eventId, sessionId: ids.sessionId, path: claim.path, name: radioName(claim), createdAt: now.toISOString() },
     });
-    const message = claimMessage(claim, { userId: auth.userId, sessionId: ids.sessionId }, now);
-    additionalContext = additionalContext ? `${additionalContext}\n${message}` : message;
+    heardMessages.push(claimMessage(claim, { userId: auth.userId, sessionId: ids.sessionId }, now));
   }
+
+  if (ids.changed) {
+    deps.bus.publish(auth.teamId, {
+      type: 'changed_heard',
+      heard: { eventId: ids.eventId, sessionId: ids.sessionId, ...changedView(ids.changed), createdAt: now.toISOString() },
+    });
+    heardMessages.push(changedMessage(ids.changed, auth.userId, now));
+  }
+  const additionalContext = heardMessages.length > 0 ? heardMessages.join('\n') : undefined;
 
   if (!rule || rule.action === 'allow') return { additionalContext };
   if (!ids.approvalId) {

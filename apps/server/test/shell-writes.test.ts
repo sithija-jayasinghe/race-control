@@ -190,3 +190,48 @@ describe('patches applied from the shell', () => {
     }
   });
 });
+
+describe('readShell reads', () => {
+  const reads = (command: string) =>
+    readShell(command, { cwd }).reads.map((path) => (path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path));
+
+  it.each<[string, string[]]>([
+    ['cat src/a.ts src/b.ts', ['src/a.ts', 'src/b.ts']],
+    ['cat -n src/a.ts | grep x', ['src/a.ts']],
+    ['cd src && cat a.ts; cat ../b.ts', ['src/a.ts', 'b.ts']],
+    ['head src/a.ts', ['src/a.ts']],
+    ['head -20 src/a.ts', ['src/a.ts']],
+    ['head -n 20 src/a.ts', ['src/a.ts']],
+    ['head --lines 20 src/a.ts', ['src/a.ts']],
+    ['tail -n +40 src/a.ts | head -50', ['src/a.ts']],
+    ['tail -c 100 src/a.ts', ['src/a.ts']],
+    ['nl -ba src/a.ts', ['src/a.ts']],
+    ['nl -b a -w 3 src/a.ts', ['src/a.ts']],
+    ["sed -n '1,80p' src/a.ts", ['src/a.ts']],
+    ["sed -n -e '1,5p' -e '9p' src/a.ts", ['src/a.ts']],
+    ["sed -ne '1,5p' src/a.ts", ['src/a.ts']],
+    ["gsed --quiet '1,5p' src/a.ts", ['src/a.ts']],
+    ["nl -ba src/a.ts | sed -n '1,80p'", ['src/a.ts']],
+    ['for f in a b; do cat $f.ts; done', ['a.ts', 'b.ts']],
+    ['bash -lc "cat src/a.ts"', ['src/a.ts']],
+    // Nothing is read, or it isn't known what
+    ["cat > src/a.ts <<'EOF'\nx\nEOF", []],
+    ['echo x | cat -', []],
+    ['cat $(git ls-files)', []],
+    ['cat /dev/null', []],
+    ['grep -rn x src', []],
+    ["sed -i '' 's/a/b/' src/a.ts", []],
+    ["sed -n -i 's/a/b/p' src/a.ts", []],
+  ])('%s', (command, files) => {
+    expect(reads(command)).toEqual(files);
+  });
+
+  it('keeps reads and writes apart', () => {
+    const { reads: read, writes: written } = readShell('cat a.ts > b.ts', { cwd });
+    expect([read, written]).toEqual([[`${cwd}/a.ts`], [`${cwd}/b.ts`]]);
+  });
+
+  it('names a limited number of files', () => {
+    expect(reads(`cat ${Array.from({ length: 200 }, (_, i) => `f${i}.ts`).join(' ')}`)).toHaveLength(50);
+  });
+});

@@ -230,8 +230,8 @@ export function recordPatch(files: string[]): ToolCallRecord {
   };
 }
 
-/** The files a shell command or a patch writes to, stored the way file tools' paths are: relative to `base`, redacted. */
-export function recordWrites(paths: string[], base: string | undefined): string[] {
+/** The files a shell command reads or writes, or a patch changes, stored the way file tools' paths are: relative to `base`, redacted. */
+export function recordFiles(paths: string[], base: string | undefined): string[] {
   return [...new Set(paths.map((path) => truncate(redactSecrets(displayPath(path, base)), 1000)))];
 }
 

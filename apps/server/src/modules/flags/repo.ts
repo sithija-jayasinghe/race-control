@@ -82,15 +82,15 @@ export function editedFiles(call: { toolName: string | null; target: string | nu
  * Leaves out paths outside the repo (`/tmp/x`, `~/x`), wildcards, which aren't one file, and generated
  * folders, which everyone clears on their own machine.
  */
-const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]|(?:^|\/)(?:node_modules|dist|coverage)(?:\/|$)/.test(path);
+export const isRepoFile = (path: string) => !/^(?:[/~]|\.\.(?:\/|$))|[*?]|(?:^|\/)(?:node_modules|dist|coverage)(?:\/|$)/.test(path);
 
 /**
- * A team's edits inside the flag window, optionally to certain files. Built only from stored metadata:
+ * A team's edits inside a window (the flag window by default), optionally to certain files. Built only from stored metadata:
  * who, which file, when. Calls a rule or a lead stopped, or that still wait for one, never touched the file.
  */
-export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?: RepoFiles): Promise<Edit[]> {
+export async function recentEdits(db: DbOrTx, teamId: string, now: Date, files?: RepoFiles, windowMs = YELLOW_FLAG_WINDOW_MS): Promise<Edit[]> {
   if (files?.targets?.length === 0) return [];
-  const since = new Date(now.getTime() - YELLOW_FLAG_WINDOW_MS);
+  const since = new Date(now.getTime() - windowMs);
   const columns = {
     sessionId: events.sessionId,
     userId: sessions.userId,

@@ -151,7 +151,7 @@ describe('runRace', () => {
     // Kasun's agent reads session.ts after Nimal edited it, and hears about it. His clone is in a folder
     // called `api`, so this only works because the repo is matched by its remote.
     expect(lines.filter((l) => l.includes('📻'))).toEqual([
-      "KAS  📻 Race Control (team note): Nimal's Claude Code agent edited `src/auth/session.ts` less than a minute ago in another session. Those changes may not be in your copy yet.",
+      "KAS  📻 Race Control (team note): Nimal's Claude Code agent edited `src/auth/session.ts` less than a minute ago in another session. Those changes may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed.",
     ]);
 
     const [flag] = await findYellowFlags(t.db, demo.teamId, t.clock.now());

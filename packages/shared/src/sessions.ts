@@ -96,6 +96,24 @@ export const teamRadioSchema = z.object({
 });
 export type TeamRadio = z.infer<typeof teamRadioSchema>;
 
+/** Files an agent read that another agent changed afterwards, as its next edit or commit was told. */
+export const changedFilesSchema = z.object({
+  /** Latest change first, with who made it. */
+  files: z.array(z.object({ target: z.string(), name: z.string() })).min(1),
+  /** How many more there are. */
+  more: z.number().int().nonnegative(),
+});
+export type ChangedFilesView = z.infer<typeof changedFilesSchema>;
+
+export const changedHeardSchema = changedFilesSchema.extend({
+  /** The tool call that carried the warning. */
+  eventId: z.uuid(),
+  /** The session that heard it. */
+  sessionId: z.uuid(),
+  createdAt: z.iso.datetime(),
+});
+export type ChangedHeard = z.infer<typeof changedHeardSchema>;
+
 /** The WebSocket close code that tells a dashboard its user is no longer in the team, so it shouldn't reconnect. */
 export const LIVE_REMOVED_CODE = 4403;
 
@@ -108,6 +126,8 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('radio'), radio: teamRadioSchema }),
   /** An agent was told that a file it opened is claimed. */
   z.object({ type: z.literal('claim_heard'), heard: claimHeardSchema }),
+  /** An agent was told that files it read have changed since. */
+  z.object({ type: z.literal('changed_heard'), heard: changedHeardSchema }),
   /** An agent left a note. */
   z.object({ type: z.literal('note'), note: noteSchema }),
   /** Claims changed, a note was removed, or both were turned on or off: ask for them again. */
@@ -124,6 +144,8 @@ export const timelineEventSchema = liveEventSchema.extend({
   radio: z.array(z.string()).nullable(),
   /** Who had claimed the file, if this step carried that warning. */
   claimedBy: z.string().optional(),
+  /** Files it had read that changed since, if this step carried that warning. */
+  changed: changedFilesSchema.optional(),
 });
 export type TimelineEvent = z.infer<typeof timelineEventSchema>;
 

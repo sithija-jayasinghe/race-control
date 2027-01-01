@@ -9,7 +9,7 @@ import { recentEdits, YELLOW_FLAG_WINDOW_MS, type Edit } from '../flags/repo.ts'
 import { listClaims } from '../claims/repo.ts';
 import { claimLine } from '../claims/service.ts';
 import { listNotes, notesEnabled } from '../notes/repo.ts';
-import { ago, agentName, radioName, radioPath } from '../radio/service.ts';
+import { ago, agentName, copyNote, radioName, radioPath } from '../radio/service.ts';
 import * as repo from './repo.ts';
 
 type Deps = Pick<AppDeps, 'db' | 'now'>;
@@ -119,5 +119,5 @@ export async function whoIsWorkingOn(deps: Deps, auth: DevTokenAuth, ask: { path
     return `- ${who} edited \`${radioPath(edit.target)}\` ${ago(edit.createdAt.toISOString(), now)}.`;
   });
   if (edits.length > MAX_LINES) lines.push(`- And ${edits.length - MAX_LINES} more. Ask about a smaller folder to see them.`);
-  return { text: [...claimed, `Changes to ${place} in the last ${WINDOW_MINUTES} minutes, newest first:`, ...lines, 'They may not be in your copy yet.', ...seeNotes].join('\n') };
+  return { text: [...claimed, `Changes to ${place} in the last ${WINDOW_MINUTES} minutes, newest first:`, ...lines, copyNote('They'), ...seeNotes].join('\n') };
 }

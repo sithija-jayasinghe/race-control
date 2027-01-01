@@ -88,7 +88,7 @@ describe('whoIsWorkingOn', () => {
         'Changes to `src/auth` in `api` in the last 30 minutes, newest first:',
         "- nimal's Claude Code agent edited `src/auth/new.ts` less than a minute ago.",
         "- nimal's Claude Code agent edited `src/auth/session.ts` 3 minutes ago.",
-        'They may not be in your copy yet.',
+        "They may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed.",
       ].join('\n'),
     });
     expect((await ask(kasunToken, { repo: 'api', path: './src/auth/session.ts' })).text).toContain('session.ts` 3 minutes ago');

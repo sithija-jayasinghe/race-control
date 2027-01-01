@@ -30,6 +30,7 @@ describe('the public demo’s recording', () => {
     expect(new Set(sessions)).toEqual(new Set(DRIVERS.map((d) => d.name)));
     expect(messages.some((m) => m.type === 'flag' && m.flag.target === 'src/auth/session.ts')).toBe(true);
     expect(messages.some((m) => m.type === 'radio')).toBe(true);
+    expect(messages.some((m) => m.type === 'changed_heard' && m.heard.files[0]!.target === 'src/auth/session.ts')).toBe(true);
     expect(messages.some((m) => m.type === 'event' && m.event.target === '.env' && m.event.decision === 'deny')).toBe(true);
     expect(messages.filter((m) => m.type === 'approval').map((m) => m.approval.status)).toEqual(['pending']);
   });
