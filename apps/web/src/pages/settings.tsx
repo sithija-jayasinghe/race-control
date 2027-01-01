@@ -84,6 +84,8 @@ function TokensPanel({ teamId, myUserId, isLead }: { teamId: string; myUserId: s
   };
 
   const exportLine = create.data ? `export RACE_CONTROL_TOKEN=${create.data.token}` : '';
+  // For Claude Code, whose sessions started from the desktop app don't read the shell profile.
+  const claudeEnvLine = create.data ? `"RACE_CONTROL_TOKEN": "${create.data.token}"` : '';
 
   return (
     <Panel title={isLead ? 'Agent tokens' : 'Your agent tokens'}>
@@ -120,14 +122,33 @@ function TokensPanel({ teamId, myUserId, isLead }: { teamId: string; myUserId: s
         {create.data && (
           <div className="space-y-3 rounded-xl border border-flag-green/30 bg-flag-green/5 p-3">
             <p className="text-sm">
-              <span className="font-medium">{create.data.label}</span> is ready. Add this line to your shell profile, for example{' '}
-              <span className="font-mono text-xs">~/.zshrc</span>. Copy it now: it won't be shown again.
+              <span className="font-medium">{create.data.label}</span> is ready. Copy it now: it won't be shown again.
             </p>
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-2.5 py-2 font-mono text-xs">
-                export RACE_CONTROL_TOKEN=rc_…
-              </code>
-              <CopyButton text={exportLine} label="export line" />
+            <div className="space-y-1.5">
+              <p className="text-sm">
+                <span className="font-medium">Claude Code:</span> add this line inside the{' '}
+                <code className="font-mono text-xs">env</code> block of{' '}
+                <span className="font-mono text-xs">~/.claude/settings.json</span> in your home folder, which the desktop app
+                reads too. Never put it in a project file that gets committed.
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-2.5 py-2 font-mono text-xs">
+                  "RACE_CONTROL_TOKEN": "rc_…"
+                </code>
+                <CopyButton text={claudeEnvLine} label="Claude Code setting" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-sm">
+                <span className="font-medium">Codex and OpenCode:</span> add this line to your shell profile, for example{' '}
+                <span className="font-mono text-xs">~/.zshrc</span>.
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-2.5 py-2 font-mono text-xs">
+                  export RACE_CONTROL_TOKEN=rc_…
+                </code>
+                <CopyButton text={exportLine} label="export line" />
+              </div>
             </div>
             <details className="text-xs text-muted-foreground">
               <summary className="cursor-pointer hover:text-foreground">Just the token</summary>

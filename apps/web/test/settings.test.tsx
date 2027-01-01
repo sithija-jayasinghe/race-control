@@ -28,6 +28,9 @@ describe('agent tokens', () => {
       expect.objectContaining({ body: { label: 'Work laptop' } }),
     ]);
 
+    await user.click(screen.getByRole('button', { name: 'Copy Claude Code setting' }));
+    expect(await navigator.clipboard.readText()).toBe(`"RACE_CONTROL_TOKEN": "${token.value}"`);
+
     await user.click(screen.getByRole('button', { name: 'Copy export line' }));
     expect(await navigator.clipboard.readText()).toBe(`export RACE_CONTROL_TOKEN=${token.value}`);
 
@@ -124,7 +127,7 @@ describe('connect your agent', () => {
     expect(screen.getByText('.claude/settings.json')).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'All my projects' }));
-    expect(screen.getByText('~/.claude/settings.json')).toBeInTheDocument();
+    expect(screen.getAllByText('~/.claude/settings.json')).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: 'Copy hook settings' }));
     const copied = JSON.parse(await navigator.clipboard.readText()) as { hooks: Record<string, unknown> };
