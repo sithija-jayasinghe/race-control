@@ -11,7 +11,7 @@ import { TimingTower } from '@/components/timing-tower';
 import { TrackMap } from '@/components/track-map';
 import { useApprovals, waitingApprovals, type Decide } from '@/lib/approvals';
 import { activeFlags, overlapKey, useFlags } from '@/lib/flags';
-import { RADIO_SHOW_MS, radioQuote, useClaimsHeard, useTeamRadio } from '@/lib/radio';
+import { RADIO_SHOW_MS, changedQuote, radioQuote, useChangedHeard, useClaimsHeard, useTeamRadio } from '@/lib/radio';
 import { useSessions, useTeamEvents } from '@/lib/sessions';
 import { timeAgo } from '@/lib/time';
 import { buildTrackModel, driverCodes, type TrackDriver, type TrackModel } from '@/lib/track-model';
@@ -164,7 +164,7 @@ function listenerCode(sessionId: string, drivers: TrackDriver[], sessions: Agent
   return drivers.find((d) => d.sessionId === sessionId)?.code ?? (session ? driverCodes([session.userName ?? session.userEmail])[0]! : 'Agent');
 }
 
-/** The latest Team Radio message, a heads-up, a claimed file or a note, for a few seconds. */
+/** The latest Team Radio message, a heads-up, a claimed or changed file or a note, for a few seconds. */
 function RadioMessage({ call, className }: { call: RadioCall | undefined; className?: string }) {
   const [, setExpired] = useState<string>();
   const { id, at = 0 } = call ?? {};
@@ -265,6 +265,7 @@ export function LiveTrack({
   const selected = model.drivers.find((d) => d.id === selectedId);
   const [radio] = useTeamRadio(teamId);
   const [claimHeard] = useClaimsHeard(teamId);
+  const [changedHeard] = useChangedHeard(teamId);
   const [note] = notes?.notes ?? [];
   const calls: RadioCall[] = [
     ...(radio
@@ -278,6 +279,17 @@ export function LiveTrack({
             from: 'RC',
             to: listenerCode(claimHeard.sessionId, model.drivers, sessions),
             quote: `${claimHeard.name} claimed ${claimHeard.path}`,
+          },
+        ]
+      : []),
+    ...(changedHeard
+      ? [
+          {
+            id: changedHeard.eventId,
+            at: Date.parse(changedHeard.createdAt),
+            from: 'RC',
+            to: listenerCode(changedHeard.sessionId, model.drivers, sessions),
+            quote: changedQuote(changedHeard, 'you'),
           },
         ]
       : []),

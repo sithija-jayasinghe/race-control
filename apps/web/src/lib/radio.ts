@@ -1,4 +1,4 @@
-import type { ClaimHeard, TeamRadio } from '@race-control/shared';
+import type { ChangedFilesView, ChangedHeard, ClaimHeard, TeamRadio } from '@race-control/shared';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 
 export const radioKey = (teamId: string) => ['teams', teamId, 'radio'] as const;
@@ -25,6 +25,19 @@ export function storeClaimHeard(queryClient: QueryClient, teamId: string, heard:
   );
 }
 
+const changedHeardKey = (teamId: string) => ['teams', teamId, 'changed-heard'] as const;
+
+/** Agents told that files they read have changed since the page opened, newest first. Only the live channel fills it. */
+export function useChangedHeard(teamId: string): ChangedHeard[] {
+  return useQuery<ChangedHeard[]>({ queryKey: changedHeardKey(teamId), queryFn: () => [], enabled: false, staleTime: Infinity }).data ?? [];
+}
+
+export function storeChangedHeard(queryClient: QueryClient, teamId: string, heard: ChangedHeard) {
+  queryClient.setQueryData<ChangedHeard[]>(changedHeardKey(teamId), (old = []) =>
+    [heard, ...old.filter((h) => h.eventId !== heard.eventId)].slice(0, MAX_RADIO),
+  );
+}
+
 export function addRadio(list: TeamRadio[], radio: TeamRadio): TeamRadio[] {
   return [radio, ...list.filter((r) => r.eventId !== radio.eventId)].slice(0, MAX_RADIO);
 }
@@ -40,4 +53,11 @@ export function radioQuote(radio: TeamRadio): string {
   const who = radioNames(radio.about.map((d) => d.userName ?? d.userEmail.split('@')[0]!));
   const minutes = Math.floor((Date.parse(radio.createdAt) - Date.parse(radio.about[0]!.lastAt)) / 60_000);
   return `${who} edited ${radio.target} ${minutes < 1 ? 'just now' : `${minutes} min ago`}`;
+}
+
+/** Who changed what after the agent read it: "Nimal edited routes/orders.ts after you read it". */
+export function changedQuote({ files, more }: ChangedFilesView, reader: string): string {
+  const who = radioNames([...new Set(files.map((f) => f.name))]);
+  const what = files.map((f) => f.target).join(', ');
+  return `${who} edited ${what}${more > 0 ? ` +${more}` : ''} after ${reader} read ${files.length + more === 1 ? 'it' : 'them'}`;
 }
