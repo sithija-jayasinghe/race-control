@@ -8,6 +8,7 @@ import {
   INGESTED_HOOK_EVENTS,
   TOKEN_MISSING_WARNING,
   TOKEN_REFUSED_WARNING,
+  TOO_SLOW_WARNING,
   type IngestedHookEvent,
 } from '../src/index.ts';
 import { FakeRaceControl, runCommand } from './helpers/hook-server.ts';
@@ -207,6 +208,15 @@ describe('the warning when a session starts', () => {
     expect(warning(down.out)).toContain('status 000');
     rc = new FakeRaceControl();
     await rc.start();
+  });
+
+  it('says Race Control may be waking up when it is only slow, not that it is down', async () => {
+    rc.answer = { status: 200, body: '', holdMs: 5000 };
+    const { command } = buildHookSettings(rc.url).hooks.SessionStart[0]!.hooks[0]!;
+    expect(command).toContain(' -m 12 ');
+    const { code, out, err } = await runCommand(command.replace(' -m 12 ', ' -m 1 '), event('SessionStart'), { cwd: dir });
+    expect({ code, err }).toEqual({ code: 0, err: '' });
+    expect(warning(out)).toBe(TOO_SLOW_WARNING);
   });
 
   it('only ever prints a systemMessage, which Claude Code shows to the developer and not to the model', async () => {

@@ -140,6 +140,14 @@ export function decisionHookCommand(url: string, options: { failClosed?: boolean
   return `if o=$(${ask} 2>/dev/null) && [ "\${o%200}" != "$o" ]; then printf %s "\${o%200}"; else ${otherwise}; fi`;
 }
 
+/**
+ * How long the session hook waits for an answer. Losing this event also loses which repo the session is in,
+ * so it gets longer than the others, but the developer waits for it before the first prompt.
+ */
+const SESSION_SECONDS = 12;
+/** The agent's own limit: room for git, and for curl to give up first and print the warning. */
+const SESSION_TIMEOUT = 15;
+
 /** What the session hook tells the developer (Claude Code shows `systemMessage` to them, not to the model). */
 export const TOKEN_MISSING_WARNING =
   'Race Control is NOT watching this session: RACE_CONTROL_TOKEN is not set. Add it to the env block of ~/.claude/settings.json (see the Connect panel), then restart Claude Code.';
@@ -147,6 +155,9 @@ export const TOKEN_REFUSED_WARNING =
   'Race Control is NOT watching this session: it refused the token in RACE_CONTROL_TOKEN (revoked or mistyped). Make a new token, put it in the env block of ~/.claude/settings.json, then restart Claude Code.';
 export const UNREACHABLE_WARNING =
   'Race Control is NOT watching this session: it could not be reached or gave an unexpected answer (status STATUS). Check the address in your hooks and that Race Control is up.';
+/** Too slow is not the same as down: a free Render service takes about a minute to wake up. */
+export const TOO_SLOW_WARNING =
+  `Race Control did not answer within ${SESSION_SECONDS} seconds, so it may not be watching this session yet. It may be waking up: wait a minute, then start a new session.`;
 
 /**
  * The session hook's command: asks git for the repo's top folder and remote (`upstream` first, so forks
@@ -156,7 +167,7 @@ export const UNREACHABLE_WARNING =
  * needed for apps other than Claude Code.
  *
  * With `warn` (Claude Code's SessionStart), a missing or refused token, or a Race Control that can't be
- * reached, prints a JSON `systemMessage`: a warning that Claude Code shows to the developer. Nothing else
+ * reached or is too slow (curl's exit code 28), prints a JSON `systemMessage`: a warning that Claude Code shows to the developer. Nothing else
  * is ever printed, so it is not added to the model's context.
  */
 export function sessionHookCommand(url: string, agent?: Agent, options: { warn?: boolean } = {}): string {
@@ -166,14 +177,15 @@ export function sessionHookCommand(url: string, agent?: Agent, options: { warn?:
     `u=$(printf '%s' "$u" | sed -E 's#://[^/@]*@#://#')`,
   ];
   const headers = [...agentHeaders(agent), `-H "${REPO_ROOT_HEADER}: $r"`, `-H "${REPO_REMOTE_HEADER}: $u"`];
-  if (!options.warn) return [...repo, `${encodedPost(url, 5, '-o /dev/null', headers)} >/dev/null 2>&1`, 'exit 0'].join('; ');
+  if (!options.warn) return [...repo, `${encodedPost(url, SESSION_SECONDS, '-o /dev/null', headers)} >/dev/null 2>&1`, 'exit 0'].join('; ');
 
   const say = (message: string) => `printf '{"systemMessage":"%s"}' ${shellQuote(message)}`;
   const sayStatus = `printf '{"systemMessage":"%s"}' "${UNREACHABLE_WARNING.replace('STATUS', '$c')}"`;
   return [
     ...repo,
     `if [ -z "$${TOKEN_ENV_VAR}" ]; then ${say(TOKEN_MISSING_WARNING)}; exit 0; fi`,
-    `c=$(${encodedPost(url, 5, '-o /dev/null -w "%{http_code}"', headers)} 2>/dev/null)`,
+    `c=$(${encodedPost(url, SESSION_SECONDS, '-o /dev/null -w "%{http_code}"', headers)} 2>/dev/null)`,
+    `if [ $? = 28 ]; then ${say(TOO_SLOW_WARNING)}; exit 0; fi`,
     `case "$c" in 200) ;; 401) ${say(TOKEN_REFUSED_WARNING)};; *) ${sayStatus};; esac`,
     'exit 0',
   ].join('; ');
@@ -200,8 +212,8 @@ export function buildHookSettings(hooksUrl: string, options: { failClosed?: bool
   const toolHooks = (event: 'PostToolUse' | 'PostToolUseFailure') => [{ matcher: '*', hooks: [record(event, 5, 10)] }];
   return {
     hooks: {
-      SessionStart: [{ hooks: [command(sessionHookCommand(`${base}/SessionStart`, undefined, { warn: true }), 10)] }],
-      CwdChanged: [{ hooks: [command(sessionHookCommand(`${base}/CwdChanged`), 10)] }],
+      SessionStart: [{ hooks: [command(sessionHookCommand(`${base}/SessionStart`, undefined, { warn: true }), SESSION_TIMEOUT)] }],
+      CwdChanged: [{ hooks: [command(sessionHookCommand(`${base}/CwdChanged`), SESSION_TIMEOUT)] }],
       // 300 s leaves room for a lead to answer an approval, which Race Control gives up on after 4 minutes.
       PreToolUse: [
         { matcher: '*', hooks: [command(decisionHookCommand(`${base}/PreToolUse`, { failClosed: options.failClosed }), 300)] },
@@ -236,7 +248,7 @@ export function buildCodexHookSettings(hooksUrl: string, options: { failClosed?:
   const hook = (command: string, timeout: number) => [{ hooks: [{ type: 'command' as const, command, timeout }] }];
   return {
     hooks: {
-      SessionStart: hook(inSh(sessionHookCommand(`${base}/SessionStart`, 'codex')), 10),
+      SessionStart: hook(inSh(sessionHookCommand(`${base}/SessionStart`, 'codex')), SESSION_TIMEOUT),
       PreToolUse: hook(inSh(decisionHookCommand(`${base}/PreToolUse`, { failClosed: options.failClosed, agent: 'codex' })), 300),
       PostToolUse: hook(inSh(recordHookCommand(`${base}/PostToolUse`, 5, 'codex')), 10),
       Stop: hook(inSh(recordHookCommand(`${base}/Stop`, 5, 'codex')), 10),
