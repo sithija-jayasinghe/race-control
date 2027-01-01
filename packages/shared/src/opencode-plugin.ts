@@ -5,7 +5,7 @@ export const OPENCODE_BLOCKED_REASON =
   'Race Control could not check this call, so it was blocked. Either Race Control is down, or RACE_CONTROL_TOKEN is missing or revoked. Tell the user.';
 
 /** Raise this when the plugin below changes, so an old copy in a project can be told apart. */
-export const OPENCODE_PLUGIN_VERSION = 1;
+export const OPENCODE_PLUGIN_VERSION = 2;
 
 // Kept as text, because the web app hands it out as a file and its build would rename everything in a real
 // function. String.raw leaves the backslashes alone; the code itself can't use backticks.
@@ -105,7 +105,8 @@ async function post(event, body, { ms, signal, headers = {} }) {
       "__AGENT_HEADER__": "opencode",
       ...headers,
     },
-    body: JSON.stringify({ hook_event_name: event, plugin_version: VERSION, ...body }),
+    // Base64 inside a small envelope: Render's edge refuses some requests with shell commands in the body.
+    body: JSON.stringify({ encoding: "base64", data: Buffer.from(JSON.stringify({ hook_event_name: event, plugin_version: VERSION, ...body })).toString("base64") }),
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(ms)]),
   });
