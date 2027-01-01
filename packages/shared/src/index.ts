@@ -12,3 +12,4 @@ export * from './sessions.ts';
 export * from './teams.ts';
 export * from './tokens.ts';
 export * from './opencode-plugin.ts';
+export * from './envelope.ts';
