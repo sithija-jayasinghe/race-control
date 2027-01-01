@@ -1307,6 +1307,24 @@
    }
   },
   {
+   "at": 26000,
+   "message": {
+    "type": "changed_heard",
+    "heard": {
+     "eventId": "00000000-0000-4000-8000-000000000046",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "files": [
+      {
+       "target": "src/auth/session.ts",
+       "name": "Kasun"
+      }
+     ],
+     "more": 0,
+     "createdAt": "2026-10-28T09:00:26.000Z"
+    }
+   }
+  },
+  {
    "at": 26900,
    "message": {
     "type": "session",

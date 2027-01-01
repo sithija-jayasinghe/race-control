@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { approvalsKey } from '@/lib/approvals';
 import { flagsKey } from '@/lib/flags';
 import { applyLiveMessage, eventsKey } from '@/lib/live';
-import { radioKey } from '@/lib/radio';
+import { changedHeardKey, radioKey } from '@/lib/radio';
 import { sessionsKey } from '@/lib/sessions';
 
 export type Ending = 'approved' | 'denied';
@@ -15,7 +15,7 @@ export const ANSWER_AFTER_MS = 20_000;
 /** A pause at the end of the race before it starts again. */
 export const PAUSE_MS = 5000;
 
-const KEYS = [sessionsKey, eventsKey, flagsKey, radioKey, approvalsKey];
+const KEYS = [sessionsKey, eventsKey, flagsKey, radioKey, changedHeardKey, approvalsKey];
 const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 
 /** Moves every time in a message, however deep. */

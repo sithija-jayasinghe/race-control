@@ -25,7 +25,7 @@ export function storeClaimHeard(queryClient: QueryClient, teamId: string, heard:
   );
 }
 
-const changedHeardKey = (teamId: string) => ['teams', teamId, 'changed-heard'] as const;
+export const changedHeardKey = (teamId: string) => ['teams', teamId, 'changed-heard'] as const;
 
 /** Agents told that files they read have changed since the page opened, newest first. Only the live channel fills it. */
 export function useChangedHeard(teamId: string): ChangedHeard[] {
