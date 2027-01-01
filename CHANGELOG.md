@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - Team Radio warns an agent when a file it read has changed since: on its next edit or `git commit`, it hears which files another agent edited after it read them, once per file. This helps when two agents work in different files that depend on each other. Files read with `cat`, `head`, `tail`, `nl` or `sed -n` count too. The Pit wall shows the warning as a Team Radio card and the timeline tags the step. Nothing to set up again.
 
+### Changed
+- Team Radio messages about someone else's change now say that `git fetch` shows it once it's pushed, for agents working in their own clone.
+
 ## [0.8.2] - 2027-01-01
 
 0.8.1 was never released: its tag was put on an earlier commit by mistake. Everything meant for it is here.

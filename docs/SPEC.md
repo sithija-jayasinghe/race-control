@@ -379,13 +379,13 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
-    "additionalContext": "Race Control (team note): Nimal's Claude Code agent edited `src/auth/session.ts` 2 minutes ago in another session. Those changes may not be in your copy yet."
+    "additionalContext": "Race Control (team note): Nimal's Claude Code agent edited `src/auth/session.ts` 2 minutes ago in another session. Those changes may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed."
   }
 }
 ```
 
 - Claude Code adds `additionalContext` alongside the tool's result, after the tool runs. Claude Code reads a file before editing it, so the heads-up on the read is the one that arrives before any edit. A heads-up on an edit still tells the agent afterwards.
-- The message is built only from stored metadata (developer name, agent, target, time). It never includes another agent's free text, file contents or prompts. Names keep only letters, digits, spaces and `. ' - _` (at most 40 characters); paths lose control characters, `<`, `>` and backticks (at most 200 characters). The wording is factual rather than a command, as Claude Code's docs advise.
+- The message is built only from stored metadata (developer name, agent, target, time). It never includes another agent's free text, file contents or prompts. Names keep only letters, digits, spaces and `. ' - _` (at most 40 characters); paths lose control characters, `<`, `>` and backticks (at most 200 characters). The wording is factual rather than a command, as Claude Code's docs advise. It mentions `git fetch` because an agent in its own clone otherwise re-reads its unchanged file and stops there; a fetch doesn't touch the agent's files.
 - To keep noise and token cost down, only send it on overlap, at most once per target per session, within a window of 30 minutes (a lead setting later). One person's own sessions never trigger it. The event that carried a heads-up is marked, which is how "once per session" is checked and how the timeline tags it.
 - The dashboard gets a `radio` live message (who heard it, about whom, which file), not the message text, and shows it as a Team Radio card.
 - The same overlap check drives the lead's **yellow flag** on the dashboard.
@@ -393,7 +393,7 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 
 **Changed after it was read (all agents with hooks).** Two agents can break each other without touching the same file: one changes an API or a table while another writes code that uses it. When an agent edits a file or runs `git commit`, and a file it read in the last 2 hours was edited by another session after that read, the same `additionalContext` says so:
 
-> Race Control (team note): Nimal's Claude Code agent edited `routes/orders.ts` 4 minutes ago, after you read it. That change may not be in your copy yet.
+> Race Control (team note): Nimal's Claude Code agent edited `routes/orders.ts` 4 minutes ago, after you read it. That change may not be in your copy yet. If it isn't, `git fetch` shows it once it's pushed.
 
 - What counts as reading: the Read tool, and `cat`, `head`, `tail`, `nl` and `sed -n` in shell commands. Search commands such as `grep` don't count. Only the paths are stored with the event (`reads`), redacted like the files a command writes, never what was read.
 - Reading or editing the file again resets the check. Calls that were blocked or still wait for a lead don't count, on either side.
