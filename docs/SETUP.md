@@ -62,7 +62,7 @@ Needs OpenCode 2 and git.
 Good to know:
 
 - OpenCode uses one token for the whole computer, and keeps it in its own settings.
-- It has been tried with OpenCode 2.7.0 on macOS, using a scripted stand-in for the AI model. It hasn't been tried on Windows, in OpenCode's full-screen app or with a real AI model.
+- It has been tried with OpenCode 2.7.0 on macOS, with a real AI model and `opencode run`. It hasn't been tried on Windows or in OpenCode's full-screen app.
 
 ### Let agents ask who's working on what (optional)
 

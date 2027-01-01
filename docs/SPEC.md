@@ -414,7 +414,7 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 - It accepts `deny` and `additionalContext`, but not a plain `allow`, so an approved step gets an empty answer (or only a heads-up).
 - A failed command looks the same as one that worked.
 
-**OpenCode plugin (tried with OpenCode 2.7.0 on 2026-12-31, with a scripted stand-in for the AI model):** OpenCode has plugins instead of hooks. The Connect panel gives one file, `.opencode/plugins/race-control.js`, that sends its events to the same `/hooks` addresses and applies the answer, so rules, approvals, yellow flags, Team Radio and claims cover it. The server reads them when the request says `x-race-control-agent: opencode`.
+**OpenCode plugin (tried with OpenCode 2.7.0 and a real AI model on 2027-01-01):** OpenCode has plugins instead of hooks. The Connect panel gives one file, `.opencode/plugins/race-control.js`, that sends its events to the same `/hooks` addresses and applies the answer, so rules, approvals, yellow flags, Team Radio and claims cover it. The server reads them when the request says `x-race-control-agent: opencode`.
 
 - OpenCode loads the file by itself, with nothing to approve.
 - It runs as a background service that can't see the shell's variables. Each developer gives it the token with `opencode service set env`, so there is one token per computer.
