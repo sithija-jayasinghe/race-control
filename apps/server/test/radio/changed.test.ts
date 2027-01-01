@@ -1,8 +1,9 @@
-import type { LiveMessage, SessionTimeline } from '@race-control/shared';
+import type { Approval, LiveMessage, SessionTimeline } from '@race-control/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { events, sessions } from '../../src/db/schema.ts';
 import { READ_WINDOW_MS } from '../../src/modules/radio/changed.ts';
 import { addMember, createTeamAs, createTestApp, signInAs, type SignedInUser, type TestApp } from '../helpers/app.ts';
+import { addFiles, codexEvents, patchCall } from '../helpers/codex.ts';
 
 let t: TestApp;
 let nimal: SignedInUser;
@@ -37,8 +38,31 @@ const read = (token: string, session: string, path: string) => file(token, sessi
 const edit = (token: string, session: string, path: string) => file(token, session, 'Edit', path);
 const shell = (token: string, session: string, command: string) => call(token, session, 'Bash', { command });
 
+/** The same for a hook event from Codex. */
+async function codex(token: string, event: object) {
+  t.clock.advance(1000);
+  const response = await t.app.inject({
+    method: 'POST',
+    url: '/hooks/PreToolUse',
+    headers: { authorization: `Bearer ${token}`, 'x-race-control-agent': 'codex' },
+    payload: event,
+  });
+  expect(response.statusCode).toBe(200);
+  return response.body;
+}
+
+/** Answers the approval a call is held for, once it shows up. */
+async function decide(decision: 'approve' | 'deny') {
+  for (let i = 0; i < 300; i++) {
+    const waiting = (await nimal.request('GET', `/teams/${teamId}/approvals`)).json<Approval[]>().find((a) => a.status === 'pending');
+    if (waiting) return nimal.request('POST', `/teams/${teamId}/approvals/${waiting.id}/decision`, { decision });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('no pending approval');
+}
+
 beforeAll(async () => {
-  t = await createTestApp();
+  t = await createTestApp({ approvalWaitMs: 5000 });
   nimal = await signInAs(t, 'nimal@example.test');
   kasun = await signInAs(t, 'kasun@example.test');
   outsider = await signInAs(t, 'outsider@example.test');
@@ -101,13 +125,41 @@ describe('files that changed after an agent read them', () => {
     expect(await edit(kasunToken, 'b', 'other.ts')).toBeUndefined();
   });
 
-  it('leaves the files of this very call to the other heads-ups', async () => {
+  it('says it once when the Team Radio heads-up already names the file being edited', async () => {
     await read(kasunToken, 'b', 'x.ts');
     await edit(nimalToken, 'a', 'x.ts');
 
     const told = await edit(kasunToken, 'b', 'x.ts');
     expect(told).toContain('in another session');
     expect(told).not.toContain('after you read it');
+  });
+
+  it("tells it about the file it's editing when the Team Radio heads-up stays silent", async () => {
+    // The person's own other agent.
+    await read(kasunToken, 'b', 'own.ts');
+    await edit(kasunToken, 'c', 'own.ts');
+    expect(await edit(kasunToken, 'b', 'own.ts')).toContain("Another Claude Code agent of your developer's edited `own.ts`");
+
+    // A change older than the yellow flag.
+    await read(kasunToken, 'b', 'old.ts');
+    await edit(nimalToken, 'a', 'old.ts');
+    t.clock.advance(45 * MINUTE);
+    expect(await edit(kasunToken, 'b', 'old.ts')).toContain('edited `old.ts` 45 minutes ago, after you read it');
+
+    // Changed again after the heads-up was heard.
+    await edit(nimalToken, 'a', 'again.ts');
+    expect(await read(kasunToken, 'b', 'again.ts')).toContain('in another session');
+    await edit(nimalToken, 'a', 'again.ts');
+    expect(await edit(kasunToken, 'b', 'again.ts')).toContain('edited `again.ts` less than a minute ago, after you read it');
+  });
+
+  it('only names the files it read when one command changed several', async () => {
+    await read(kasunToken, 'b', 'a.ts');
+    await shell(nimalToken, 'a', 'echo x | tee a.ts b.ts');
+
+    const told = await edit(kasunToken, 'b', 'other.ts');
+    expect(told).toContain('edited `a.ts`');
+    expect(told).not.toContain('b.ts');
   });
 
   it('stays silent about its own edits, other repos, files it never read and old reads', async () => {
@@ -165,6 +217,31 @@ describe('files that changed after an agent read them', () => {
     expect(await edit(kasunToken, 'b', 'other.ts')).toContain('edited `x.ts`');
 
     await nimal.request('DELETE', `/teams/${teamId}/rules/${rule.id}`);
+  });
+
+  it('counts a held change once a lead approves it, and still tells an agent whose own edit is turned down', async () => {
+    const rule = (await nimal.request('POST', `/teams/${teamId}/rules`, { name: 'Held files need a lead', tool: 'Edit', pattern: 'held/**', action: 'approve' })).json<{ id: string }>();
+    expect((await nimal.request('PATCH', `/teams/${teamId}/rules/${rule.id}`, { mode: 'enforce' })).statusCode).toBe(200);
+
+    await shell(kasunToken, 'b', 'cat held/a.ts held/b.ts');
+    await Promise.all([edit(nimalToken, 'a', 'held/a.ts'), decide('deny')]);
+    expect(await edit(kasunToken, 'b', 'other.ts')).toBeUndefined();
+
+    await Promise.all([edit(nimalToken, 'a', 'held/b.ts'), decide('approve')]);
+    const [told] = await Promise.all([edit(kasunToken, 'b', 'held/c.ts'), decide('deny')]);
+    expect(told).toContain('edited `held/b.ts`');
+
+    await nimal.request('DELETE', `/teams/${teamId}/rules/${rule.id}`);
+  });
+
+  it('works for Codex too, on either side', async () => {
+    await codex(kasunToken, codexEvents.PreToolUse); // cat src/a.txt
+    await edit(nimalToken, 'a', 'src/a.txt');
+    expect(await codex(kasunToken, patchCall(addFiles(['src/new.txt'])))).toContain('edited `src/a.txt`');
+
+    await read(nimalToken, 'n', 'src/late.txt');
+    await codex(kasunToken, patchCall(addFiles(['src/late.txt'])));
+    expect(await edit(nimalToken, 'n', 'other.ts')).toContain("kasun's Codex agent edited `src/late.txt`");
   });
 
   it('never crosses teams', async () => {

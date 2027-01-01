@@ -325,7 +325,7 @@ export async function ingestHookEvent<E extends IngestedHookEvent>(
     // What it's building on may have moved: asked when it edits or commits, not on every read.
     const changed =
       toolCall && decision !== 'deny' && repoKey && (edited.length > 0 || commits(shell.commands))
-        ? await findChangedFiles(tx, { teamId: auth.teamId, sessionId, repoKey, current: [...edited, ...reads], now })
+        ? await findChangedFiles(tx, { teamId: auth.teamId, sessionId, repoKey, current: [...reads, ...(radio ? [radio.target] : [])], now })
         : null;
     if (changed) stored.payload.changed = changedView(changed);
     // The answer to a session's own `claim` call says which claims are its own.

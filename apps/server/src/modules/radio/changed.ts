@@ -58,8 +58,8 @@ async function filesSeen(db: DbOrTx, call: { teamId: string; sessionId: string; 
 /**
  * Files the session read that another session changed afterwards, latest change first: what it's building on
  * may have moved, even though nobody touched the files it edits. The person's own other agents count, because
- * one person can run several. Each session hears about a file once. `current` are the files of this very call,
- * which the other heads-ups are about.
+ * one person can run several. Each session hears about a file once. `current` are the files to leave out: those
+ * this very call reads, and the one its Team Radio heads-up already names.
  */
 export async function findChangedFiles(
   db: DbOrTx,
@@ -71,7 +71,9 @@ export async function findChangedFiles(
 
   const latest = new Map<string, Edit>();
   for (const edit of await recentEdits(db, call.teamId, call.now, { repoKey: call.repoKey, targets: [...seen.keys()] }, READ_WINDOW_MS)) {
-    if (edit.sessionId === call.sessionId || !edit.target || edit.createdAt <= seen.get(edit.target)!) continue;
+    if (edit.sessionId === call.sessionId || !edit.target) continue;
+    const seenAt = seen.get(edit.target);
+    if (!seenAt || edit.createdAt <= seenAt) continue;
     const known = latest.get(edit.target);
     if (!known || edit.createdAt > known.createdAt) latest.set(edit.target, edit);
   }
