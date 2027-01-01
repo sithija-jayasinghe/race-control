@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.1] - 2027-01-01
+
 **To get these fixes, copy the new hook settings** from **Connect your agent** in Settings. **Codex users must approve the new hooks again with `/hooks`.** OpenCode users save the new plugin file.
 
 ### Fixed
@@ -225,7 +227,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...v0.7.0
