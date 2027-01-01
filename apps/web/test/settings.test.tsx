@@ -118,8 +118,9 @@ describe('connect your agent', () => {
     const user = userEvent.setup();
 
     const snippet = await screen.findByLabelText('Hook settings');
-    expect(snippet).toHaveTextContent('"url": "http://api.test/hooks/PreToolUse"');
-    expect(snippet).toHaveTextContent('"Authorization": "Bearer $RACE_CONTROL_TOKEN"');
+    expect(snippet).toHaveTextContent('http://api.test/hooks/PreToolUse');
+    expect(snippet).toHaveTextContent('Authorization: Bearer $RACE_CONTROL_TOKEN');
+    expect(snippet).not.toHaveTextContent('"type": "http"');
     expect(screen.getByText('.claude/settings.json')).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'All my projects' }));
@@ -136,12 +137,12 @@ describe('connect your agent', () => {
     const user = userEvent.setup();
 
     const snippet = await screen.findByLabelText('Hook settings');
-    expect(snippet).not.toHaveTextContent('onFailure');
+    expect(snippet).not.toHaveTextContent('exit 2');
     expect(screen.getByRole('radio', { name: 'Carry on' })).toHaveAttribute('aria-checked', 'true');
 
     await user.click(screen.getByRole('radio', { name: 'Block' }));
 
-    expect(snippet).toHaveTextContent('"onFailure": "block"');
+    expect(snippet).toHaveTextContent('exit 2');
     expect(screen.getByText(/Every tool call is blocked until it’s back/)).toHaveTextContent('Needs Claude Code 2.1.295 or later.');
   });
 

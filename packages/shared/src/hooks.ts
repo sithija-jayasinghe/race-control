@@ -96,26 +96,85 @@ export const TOKEN_ENV_VAR = 'RACE_CONTROL_TOKEN';
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
+ * What a hook command says when Race Control gave no usable answer and the developer chose Block. Also the
+ * reason Codex and OpenCode show.
+ */
+export const BLOCKED_REASON =
+  'Race Control could not check this call, so it was blocked. Either Race Control is down, or RACE_CONTROL_TOKEN is missing or revoked. Tell the user.';
+
+/**
+ * Writes the hook's JSON (its standard input) as an envelope (`envelope.ts`): `base64` makes it one line of
+ * plain characters, and `tr` removes the line breaks that Linux's `base64` adds and macOS's doesn't. It
+ * streams, so a large tool result never passes through an argument or a variable.
+ */
+const ENCODED_BODY = `{ printf '{"encoding":"base64","data":"'; base64 | tr -d '\\n\\r'; printf '"}'; }`;
+
+/** The `curl` that posts the encoded body. `output` decides what happens to the answer. */
+function encodedPost(url: string, seconds: number, output: string, headers: string[] = []): string {
+  return [
+    `${ENCODED_BODY} | curl -s -m ${seconds} ${output} -X POST`,
+    `-H "Authorization: Bearer $${TOKEN_ENV_VAR}"`,
+    "-H 'Content-Type: application/json'",
+    ...headers,
+    `--data-binary @- ${/^[\w:/.-]+$/.test(url) ? url : shellQuote(url)}`,
+  ].join(' ');
+}
+
+const agentHeaders = (agent?: Agent) => (agent ? [`-H '${AGENT_HEADER}: ${agent}'`] : []);
+
+/** Records an event. The answer is discarded and it always exits 0, so it can't get in the agent's way. */
+export function recordHookCommand(url: string, seconds: number, agent?: Agent): string {
+  return `${encodedPost(url, seconds, '-o /dev/null', agentHeaders(agent))} >/dev/null 2>&1; exit 0`;
+}
+
+/**
+ * Asks Race Control about a tool call and prints its answer, but only a complete one with status 200 (curl
+ * adds the status after the body). Anything else lets the call go ahead, or with `failClosed` blocks it
+ * (exit 2, with the reason on stderr).
+ */
+export function decisionHookCommand(url: string, options: { failClosed?: boolean; agent?: Agent } = {}): string {
+  // The server gives up on an approval after 4 minutes, curl after 290 s, and the agent after 300 s. The
+  // order matters: the agent lets the call go ahead when the hook itself times out.
+  const ask = encodedPost(url, 290, '--connect-timeout 5 -w "%{http_code}"', agentHeaders(options.agent));
+  const otherwise = options.failClosed ? `echo "${BLOCKED_REASON}" >&2; exit 2` : 'exit 0';
+  return `if o=$(${ask} 2>/dev/null) && [ "\${o%200}" != "$o" ]; then printf %s "\${o%200}"; else ${otherwise}; fi`;
+}
+
+/** What the session hook tells the developer (Claude Code shows `systemMessage` to them, not to the model). */
+export const TOKEN_MISSING_WARNING =
+  'Race Control is NOT watching this session: RACE_CONTROL_TOKEN is not set. Add it to the env block of ~/.claude/settings.json (see the Connect panel), then restart Claude Code.';
+export const TOKEN_REFUSED_WARNING =
+  'Race Control is NOT watching this session: it refused the token in RACE_CONTROL_TOKEN (revoked or mistyped). Make a new token, put it in the env block of ~/.claude/settings.json, then restart Claude Code.';
+export const UNREACHABLE_WARNING =
+  'Race Control is NOT watching this session: it could not be reached or gave an unexpected answer (status STATUS). Check the address in your hooks and that Race Control is up.';
+
+/**
  * The session hook's command: asks git for the repo's top folder and remote (`upstream` first, so forks
  * match the team's repo), removes any `user:token@` from the remote, and posts the hook's JSON to Race
  * Control with both as headers. Output is discarded (SessionStart output would reach Claude) and it always
  * exits 0, so it can never get in the agent's way. Runs in the agent's current folder. `agent` is only
  * needed for apps other than Claude Code.
+ *
+ * With `warn` (Claude Code's SessionStart), a missing or refused token, or a Race Control that can't be
+ * reached, prints a JSON `systemMessage`: a warning that Claude Code shows to the developer. Nothing else
+ * is ever printed, so it is not added to the model's context.
  */
-export function sessionHookCommand(url: string, agent?: Agent): string {
-  return [
+export function sessionHookCommand(url: string, agent?: Agent, options: { warn?: boolean } = {}): string {
+  const repo = [
     'r=$(git rev-parse --show-toplevel 2>/dev/null)',
     'u=$(git remote get-url upstream 2>/dev/null || git remote get-url origin 2>/dev/null)',
     `u=$(printf '%s' "$u" | sed -E 's#://[^/@]*@#://#')`,
-    [
-      'curl -sS -m 5 -o /dev/null -X POST',
-      `-H "Authorization: Bearer $${TOKEN_ENV_VAR}"`,
-      "-H 'Content-Type: application/json'",
-      ...(agent ? [`-H '${AGENT_HEADER}: ${agent}'`] : []),
-      `-H "${REPO_ROOT_HEADER}: $r"`,
-      `-H "${REPO_REMOTE_HEADER}: $u"`,
-      `--data-binary @- ${shellQuote(url)}`,
-    ].join(' '),
+  ];
+  const headers = [...agentHeaders(agent), `-H "${REPO_ROOT_HEADER}: $r"`, `-H "${REPO_REMOTE_HEADER}: $u"`];
+  if (!options.warn) return [...repo, `${encodedPost(url, 5, '-o /dev/null', headers)} >/dev/null 2>&1`, 'exit 0'].join('; ');
+
+  const say = (message: string) => `printf '{"systemMessage":"%s"}' ${shellQuote(message)}`;
+  const sayStatus = `printf '{"systemMessage":"%s"}' "${UNREACHABLE_WARNING.replace('STATUS', '$c')}"`;
+  return [
+    ...repo,
+    `if [ -z "$${TOKEN_ENV_VAR}" ]; then ${say(TOKEN_MISSING_WARNING)}; exit 0; fi`,
+    `c=$(${encodedPost(url, 5, '-o /dev/null -w "%{http_code}"', headers)} 2>/dev/null)`,
+    `case "$c" in 200) ;; 401) ${say(TOKEN_REFUSED_WARNING)};; *) ${sayStatus};; esac`,
     'exit 0',
   ].join('; ');
 }
@@ -125,78 +184,44 @@ export function sessionHookCommand(url: string, agent?: Agent): string {
  * (SPEC section 4). The token is read from the environment, never written into the file, so the file
  * can be committed and shared by the whole team.
  *
- * Session start and folder changes use a command hook, because only a command can ask git which repo
- * this is. Everything else is an HTTP hook.
+ * Every hook is a command, because Render's edge refuses some requests with shell commands in a plain JSON
+ * body, and only a command can encode it (see `envelope.ts`).
  *
  * By default a tool call goes ahead when Race Control can't be reached (fail-open). `failClosed` blocks it
- * instead (`"onFailure": "block"`, Claude Code v2.1.295+), on `PreToolUse` only: a connection failure, a
- * timeout or any answer other than 2xx, including a missing or revoked token, then stops every tool call.
+ * instead, on `PreToolUse` only: a connection failure, a timeout or any answer other than a complete 200,
+ * including a missing or revoked token, then stops every tool call.
  */
 export function buildHookSettings(hooksUrl: string, options: { failClosed?: boolean } = {}) {
   const base = hooksUrl.replace(/\/+$/, '');
-  const hook = (event: IngestedHookEvent, timeout?: number) => ({
-    type: 'http' as const,
-    url: `${base}/${event}`,
-    ...(timeout === undefined ? {} : { timeout }),
-    headers: { Authorization: `Bearer $${TOKEN_ENV_VAR}` },
-    allowedEnvVars: [TOKEN_ENV_VAR],
-    ...(event === 'PreToolUse' && options.failClosed ? { onFailure: 'block' as const } : {}),
-  });
-  const sessionHook = (event: 'SessionStart' | 'CwdChanged') => [
-    { hooks: [{ type: 'command' as const, command: sessionHookCommand(`${base}/${event}`), timeout: 10 }] },
-  ];
-  const toolHooks = (event: IngestedHookEvent, timeout?: number) => [{ matcher: '*', hooks: [hook(event, timeout)] }];
+  const command = (command: string, timeout: number) => ({ type: 'command' as const, command, timeout });
+  // SessionEnd hooks are given 1.5 s unless they ask for more.
+  const record = (event: IngestedHookEvent, seconds: number, timeout: number) =>
+    command(recordHookCommand(`${base}/${event}`, seconds), timeout);
+  const toolHooks = (event: 'PostToolUse' | 'PostToolUseFailure') => [{ matcher: '*', hooks: [record(event, 5, 10)] }];
   return {
     hooks: {
-      SessionStart: sessionHook('SessionStart'),
-      CwdChanged: sessionHook('CwdChanged'),
+      SessionStart: [{ hooks: [command(sessionHookCommand(`${base}/SessionStart`, undefined, { warn: true }), 10)] }],
+      CwdChanged: [{ hooks: [command(sessionHookCommand(`${base}/CwdChanged`), 10)] }],
       // 300 s leaves room for a lead to answer an approval, which Race Control gives up on after 4 minutes.
-      PreToolUse: toolHooks('PreToolUse', 300),
+      PreToolUse: [
+        { matcher: '*', hooks: [command(decisionHookCommand(`${base}/PreToolUse`, { failClosed: options.failClosed }), 300)] },
+      ],
       PostToolUse: toolHooks('PostToolUse'),
       PostToolUseFailure: toolHooks('PostToolUseFailure'),
-      Stop: [{ hooks: [hook('Stop')] }],
-      SessionEnd: [{ hooks: [hook('SessionEnd')] }],
+      Stop: [{ hooks: [record('Stop', 5, 10)] }],
+      SessionEnd: [{ hooks: [record('SessionEnd', 2, 3)] }],
     },
   };
 }
 
 /** What Codex shows its agent when a call is blocked because Race Control gave no usable answer. */
-export const CODEX_BLOCKED_REASON =
-  "Race Control could not check this call, so it was blocked. Either Race Control is down, or RACE_CONTROL_TOKEN is missing or revoked. Tell the user.";
+export const CODEX_BLOCKED_REASON = BLOCKED_REASON;
 
 /**
  * Codex runs a hook in the developer's own shell, which may not be a POSIX one (fish). A command it can't
  * parse would let the call through, so `sh` always runs it.
  */
 const inSh = (script: string) => `sh -c ${shellQuote(script)}`;
-
-/** Posts the hook's JSON to Race Control as Codex. `seconds` is how long to wait for the answer. */
-const codexPost = (url: string, seconds: number, output: string) =>
-  [
-    `curl -s -m ${seconds} ${output} -X POST`,
-    `-H "Authorization: Bearer $${TOKEN_ENV_VAR}"`,
-    '-H "Content-Type: application/json"',
-    `-H "${AGENT_HEADER}: codex"`,
-    `--data-binary @- ${/^[\w:/.-]+$/.test(url) ? url : shellQuote(url)}`,
-  ].join(' ');
-
-/** Records an event. The answer is discarded and it always exits 0, so it can't get in the agent's way. */
-function codexRecordCommand(url: string, seconds: number): string {
-  return inSh(`${codexPost(url, seconds, '-o /dev/null')} 2>/dev/null; exit 0`);
-}
-
-/**
- * Asks Race Control about a tool call and prints its answer, but only a complete one with status 200:
- * curl adds the status after the body. Anything else lets the call go ahead, or with `failClosed` blocks
- * it (exit 2, with the reason on stderr).
- */
-function codexDecisionCommand(url: string, failClosed: boolean): string {
-  // The server gives up on an approval after 4 minutes, curl after 290 s, and Codex after 300 s. The order
-  // matters: Codex lets the call go ahead when the hook itself times out.
-  const ask = codexPost(url, 290, '--connect-timeout 5 -w "%{http_code}"');
-  const otherwise = failClosed ? `echo "${CODEX_BLOCKED_REASON}" >&2; exit 2` : 'exit 0';
-  return inSh(`if o=$(${ask} 2>/dev/null) && [ "\${o%200}" != "$o" ]; then printf %s "\${o%200}"; else ${otherwise}; fi`);
-}
 
 /**
  * Codex's `.codex/hooks.json` (https://learn.chatgpt.com/docs/hooks, checked 2026-12-31). Codex has no HTTP
@@ -212,11 +237,11 @@ export function buildCodexHookSettings(hooksUrl: string, options: { failClosed?:
   return {
     hooks: {
       SessionStart: hook(inSh(sessionHookCommand(`${base}/SessionStart`, 'codex')), 10),
-      PreToolUse: hook(codexDecisionCommand(`${base}/PreToolUse`, options.failClosed ?? false), 300),
-      PostToolUse: hook(codexRecordCommand(`${base}/PostToolUse`, 5), 10),
-      Stop: hook(codexRecordCommand(`${base}/Stop`, 5), 10),
+      PreToolUse: hook(inSh(decisionHookCommand(`${base}/PreToolUse`, { failClosed: options.failClosed, agent: 'codex' })), 300),
+      PostToolUse: hook(inSh(recordHookCommand(`${base}/PostToolUse`, 5, 'codex')), 10),
+      Stop: hook(inSh(recordHookCommand(`${base}/Stop`, 5, 'codex')), 10),
       // Codex allows at most 3 seconds here.
-      SessionEnd: hook(codexRecordCommand(`${base}/SessionEnd`, 2), 3),
+      SessionEnd: hook(inSh(recordHookCommand(`${base}/SessionEnd`, 2, 'codex')), 3),
     },
   };
 }

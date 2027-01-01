@@ -5,45 +5,51 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { INGESTED_HOOK_EVENTS, buildHookSettings, hookPayloadSchemas, sessionHookCommand } from '../src/index.ts';
 
-const SESSION_EVENTS = ['SessionStart', 'CwdChanged'] as const;
 
 describe('buildHookSettings', () => {
   const settings = buildHookSettings('https://rc.example/hooks/');
+  const commandOf = (event: keyof typeof settings.hooks) => settings.hooks[event][0]!.hooks[0]!;
 
-  it('sends every recorded event to its own URL, reading the token from the environment', () => {
+  it('runs a command for every recorded event, posting to its own URL with the token from the environment', () => {
     expect(Object.keys(settings.hooks).sort()).toEqual([...INGESTED_HOOK_EVENTS].sort());
-    for (const event of INGESTED_HOOK_EVENTS.filter((e) => !(SESSION_EVENTS as readonly string[]).includes(e))) {
-      const hook = settings.hooks[event as 'Stop'][0]!.hooks[0]!;
-      expect(hook).toMatchObject({
-        type: 'http',
-        url: `https://rc.example/hooks/${event}`,
-        headers: { Authorization: 'Bearer $RACE_CONTROL_TOKEN' },
-        allowedEnvVars: ['RACE_CONTROL_TOKEN'],
-      });
+    for (const event of INGESTED_HOOK_EVENTS) {
+      const hook = commandOf(event);
+      expect(hook.type).toBe('command');
+      expect(hook.command).toContain(`https://rc.example/hooks/${event}`);
+      expect(hook.command).toContain('Authorization: Bearer $RACE_CONTROL_TOKEN');
+      expect(hook.command).toContain('base64');
     }
   });
 
   it('matches every tool, and gives PreToolUse time for approvals', () => {
     expect(settings.hooks.PreToolUse[0]).toMatchObject({ matcher: '*', hooks: [{ timeout: 300 }] });
     expect(settings.hooks.PostToolUse[0]!.matcher).toBe('*');
-    expect(settings.hooks.SessionEnd[0]!.hooks[0]).not.toHaveProperty('timeout');
+    // The server gives up after 4 minutes, curl after 290 s, and Claude Code after 300 s.
+    expect(commandOf('PreToolUse').command).toContain(' -m 290 ');
   });
 
-  it('lets tool calls carry on when Race Control is down, unless the team picks fail-closed', () => {
-    expect(JSON.stringify(settings)).not.toContain('onFailure');
+  it('gives every curl less time than its hook, and SessionEnd a little more than the default 1.5 s', () => {
+    for (const event of INGESTED_HOOK_EVENTS) {
+      const { command, timeout } = commandOf(event);
+      expect(Number(/ -m (\d+) /.exec(command)![1])).toBeLessThan(timeout);
+    }
+    expect(commandOf('SessionEnd').timeout).toBe(3);
+  });
+
+  it('lets tool calls carry on when Race Control is down, unless the team picks Block', () => {
+    expect(settings.hooks.PreToolUse[0]!.hooks[0]!.command).not.toContain('exit 2');
 
     const closed = buildHookSettings('https://rc.example/hooks', { failClosed: true });
-    expect(closed.hooks.PreToolUse[0]!.hooks[0]).toMatchObject({ onFailure: 'block', timeout: 300 });
+    expect(closed.hooks.PreToolUse[0]!.hooks[0]!.command).toContain('exit 2');
     // Only tool calls are stopped; recording what happened afterwards never blocks anything.
-    expect(JSON.stringify({ ...closed.hooks, PreToolUse: [] })).not.toContain('onFailure');
+    expect(JSON.stringify({ ...closed.hooks, PreToolUse: [] })).not.toContain('exit 2');
+    expect(JSON.stringify(closed)).not.toContain('onFailure');
   });
 
-  it('asks git which repo this is when a session starts or changes folder', () => {
-    for (const event of SESSION_EVENTS) {
-      expect(settings.hooks[event]).toEqual([
-        { hooks: [{ type: 'command', command: sessionHookCommand(`https://rc.example/hooks/${event}`), timeout: 10 }] },
-      ]);
-    }
+  it('asks git which repo this is when a session starts or changes folder, and warns only when it starts', () => {
+    expect(commandOf('SessionStart').command).toBe(sessionHookCommand('https://rc.example/hooks/SessionStart', undefined, { warn: true }));
+    expect(commandOf('CwdChanged').command).toBe(sessionHookCommand('https://rc.example/hooks/CwdChanged'));
+    expect(commandOf('CwdChanged').command).not.toContain('systemMessage');
   });
 
   it('never contains a token', () => {
@@ -70,7 +76,7 @@ describe('sessionHookCommand', () => {
       input: '{"session_id":"s1"}',
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RACE_CONTROL_TOKEN: 'rc_test' },
     });
-    return { out: out.toString(), args: readFileSync(join(dir, 'args'), 'utf8').split('\n'), body: readFileSync(join(dir, 'body'), 'utf8') };
+    return { out: out.toString(), args: readFileSync(join(dir, 'args'), 'utf8').split('\n'), body: Buffer.from(/"data":"([^"]*)"/.exec(readFileSync(join(dir, 'body'), 'utf8'))![1]!, 'base64').toString() };
   }
 
   it('sends the repo top folder and remote, without credentials, and prints nothing', () => {
