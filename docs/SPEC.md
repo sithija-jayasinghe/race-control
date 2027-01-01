@@ -397,7 +397,7 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 
 - What counts as reading: the Read tool, and `cat`, `head`, `tail`, `nl` and `sed -n` in shell commands. Search commands such as `grep` don't count. Only the paths are stored with the event (`reads`), redacted like the files a command writes, never what was read.
 - Reading or editing the file again resets the check. Calls that were blocked or still wait for a lead don't count, on either side.
-- Each session hears about a file once. One message names at most 3 files and how many more there are; the next edit or commit names the rest. Files the call itself touches are left to the heads-up above.
+- Each session hears about a file once. One message names at most 3 files and how many more there are; the next edit or commit names the rest. A file the call itself edits counts too, unless the heads-up above already names it in the same answer.
 - Another session of the same developer counts here, because one person can run several agents.
 - The dashboard gets a `changed_heard` live message (which files, who changed them) for the Team Radio card, and the timeline tags the step.
 - It knows that a file changed, not whether the change breaks anything.
