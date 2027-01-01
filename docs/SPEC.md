@@ -325,6 +325,7 @@ Index `events(team_id, created_at desc)`, `events(session_id, created_at)` and `
 - Load-test with the simulator, with the server's CPU limited like the free plan
 - Fix what breaks, measure added latency per hook (target: under 50 ms when no rule matches)
 - Not covered: how other people find the setup, the alerts and being watched. The write-up says so
+- The first run (24 to 31 December 2026) has to be repeated: see [the results](TRIAL.md)
 
 **Week 6 — Launch**
 - A public demo at `/demo` (the site itself went live in Week 5): the simulator's race, replayed in the visitor's browser, with no sign-in. README with a GIF, architecture diagram and the honest limitations
