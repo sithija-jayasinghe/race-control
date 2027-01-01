@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../db/client.ts';
 import { events } from '../../db/schema.ts';
 import type { ShellCommand } from '../../lib/shell-writes.ts';
 import { editedFiles, isRepoFile, recentEdits, type Edit } from '../flags/repo.ts';
-import { ago, agentName, radioName, radioPath } from './service.ts';
+import { ago, agentName, copyNote, radioName, radioPath } from './service.ts';
 
 /** How long what an agent read counts as what it's working from. */
 export const READ_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -106,8 +106,8 @@ export function changedMessage({ files, more }: ChangedFiles, readerId: string, 
   const when = ({ edit }: ChangedFile) => ago(edit.createdAt.toISOString(), now);
   const [first] = files;
   if (files.length === 1 && first) {
-    return `Race Control (team note): ${whose(first.edit, readerId, true)} edited \`${radioPath(first.target)}\` ${when(first)}, after you read it. That change may not be in your copy yet.`;
+    return `Race Control (team note): ${whose(first.edit, readerId, true)} edited \`${radioPath(first.target)}\` ${when(first)}, after you read it. ${copyNote('That change')}`;
   }
   const list = files.map((file) => `\`${radioPath(file.target)}\` (${whose(file.edit, readerId, false)}, ${when(file)})`).join(', ');
-  return `Race Control (team note): Files were edited after you read them: ${list}${more > 0 ? ` and ${more} more` : ''}. Those changes may not be in your copy yet.`;
+  return `Race Control (team note): Files were edited after you read them: ${list}${more > 0 ? ` and ${more} more` : ''}. ${copyNote('Those changes')}`;
 }

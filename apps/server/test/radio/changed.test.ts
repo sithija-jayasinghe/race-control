@@ -88,7 +88,7 @@ describe('files that changed after an agent read them', () => {
     t.clock.advance(4 * MINUTE);
 
     expect(await edit(kasunToken, 'b', 'web/orders.tsx')).toBe(
-      "Race Control (team note): nimal's Claude Code agent edited `routes/orders.ts` 4 minutes ago, after you read it. That change may not be in your copy yet.",
+      "Race Control (team note): nimal's Claude Code agent edited `routes/orders.ts` 4 minutes ago, after you read it. That change may not be in your copy yet. If it isn't, `git fetch` shows it once it's pushed.",
     );
     expect(await edit(kasunToken, 'b', 'web/orders.tsx')).toBeUndefined();
     await edit(nimalToken, 'a', 'routes/orders.ts');
@@ -197,7 +197,7 @@ describe('files that changed after an agent read them', () => {
 
     expect(await edit(kasunToken, 'b', 'other.ts')).toBe(
       "Race Control (team note): Files were edited after you read them: `4.ts` (another Claude Code agent of your developer's, less than a minute ago), " +
-        "`3.ts` (nimal's Claude Code agent, less than a minute ago), `2.ts` (nimal's Claude Code agent, less than a minute ago) and 1 more. Those changes may not be in your copy yet.",
+        "`3.ts` (nimal's Claude Code agent, less than a minute ago), `2.ts` (nimal's Claude Code agent, less than a minute ago) and 1 more. Those changes may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed.",
     );
     expect(await edit(kasunToken, 'b', 'other.ts')).toContain('edited `1.ts`');
     expect(await edit(kasunToken, 'b', 'other.ts')).toBeUndefined();

@@ -43,6 +43,15 @@ export function ago(fromIso: string, now: Date): string {
 }
 
 /**
+ * How messages about someone else's change end. Agents in separate clones re-read their own, unchanged file
+ * and stop there, so it says where the change can be seen. `git fetch`, as it leaves the agent's files alone.
+ */
+export function copyNote(change: 'That change' | 'Those changes' | 'They'): string {
+  const where = change === 'That change' ? "If it isn't, `git fetch` shows it once it's pushed." : "If they aren't, `git fetch` shows them once they're pushed.";
+  return `${change} may not be in your copy yet. ${where}`;
+}
+
+/**
  * The heads-up an agent reads, built only from stored metadata (who, which file, when). Factual on
  * purpose: Claude Code's docs advise against wording context as commands.
  */
@@ -58,7 +67,7 @@ export function radioMessage(about: Driver[], target: string, now: Date): string
     const list = others > 0 ? `${names.join(', ')} and ${others} ${others === 1 ? "other person's" : "other people's"}` : names.join(' and ');
     who = `${list} agents edited ${file} in other sessions, most recently ${latest}.`;
   }
-  return `Race Control (team note): ${who} Those changes may not be in your copy yet.`;
+  return `Race Control (team note): ${who} ${copyNote('Those changes')}`;
 }
 
 /**

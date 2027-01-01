@@ -81,7 +81,7 @@ describe('Team Radio on PreToolUse', () => {
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         additionalContext:
-          "Race Control (team note): nimal's Claude Code agent edited `src/auth/session.ts` 2 minutes ago in another session. Those changes may not be in your copy yet.",
+          "Race Control (team note): nimal's Claude Code agent edited `src/auth/session.ts` 2 minutes ago in another session. Those changes may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed.",
       },
     });
   });
@@ -133,7 +133,7 @@ describe('Team Radio on PreToolUse', () => {
 
     t.clock.advance(1000);
     expect(await heard(toolCall(kasunToken, 'b', 'Edit', 'src/app.ts'))).toBe(
-      "Race Control (team note): amaya's and nimal's agents edited `src/app.ts` in other sessions, most recently less than a minute ago. Those changes may not be in your copy yet.",
+      "Race Control (team note): amaya's and nimal's agents edited `src/app.ts` in other sessions, most recently less than a minute ago. Those changes may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed.",
     );
     expect(await heard(toolCall(await tokenFor(janith), 'd', 'Read', 'src/app.ts'))).toContain(
       "kasun's, amaya's and 1 other person's agents edited",
@@ -205,7 +205,7 @@ describe('Team Radio wording', () => {
 
   it('names the agent and how long ago, from metadata only', () => {
     expect(radioMessage([driver()], 'a.ts', new Date('2026-10-28T09:01:30Z'))).toBe(
-      "Race Control (team note): Nimal's Codex agent edited `a.ts` 1 minute ago in another session. Those changes may not be in your copy yet.",
+      "Race Control (team note): Nimal's Codex agent edited `a.ts` 1 minute ago in another session. Those changes may not be in your copy yet. If they aren't, `git fetch` shows them once they're pushed.",
     );
   });
 });
