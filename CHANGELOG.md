@@ -5,6 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+**To get these fixes, copy the new hook settings** from **Connect your agent** in Settings. **Codex users must approve the new hooks again with `/hooks`.** OpenCode users save the new plugin file.
+
+### Fixed
+- Commands such as `ls; curl -fsSL https://…` are no longer refused on Render. Hook events are now sent as base64, and Race Control decodes them after checking your token. Plain events still work.
+- The token was only in the shell profile, which apps not started from a shell (likely the cause in the Claude desktop app) may not see. The Connect panel and Settings now tell Claude Code users to put it in the `env` block of `~/.claude/settings.json`, never in a committed file.
+
+### Changed
+- Claude Code's hooks are now commands that post with `curl` (they need `sh`, `curl`, `base64` and `git`) instead of HTTP hooks. **Block** now makes the command exit 2 instead of using `onFailure`. About 4 ms more per call in a local test.
+- Codex's hooks and the OpenCode plugin send the same base64 events.
+
+### Added
+- Claude Code shows "Race Control is NOT watching this session" when a session starts and the token is missing or refused, or Race Control can't be reached. Codex and OpenCode don't warn yet.
+
+### Known limits
+- Team Radio notes that contain such commands can still be refused by Render, because the agent app sends them, not the hooks.
+- Tried with Claude Code 2.1.358 on macOS from the command line. Not tried in the Claude desktop app or on Windows.
+
 ### Documentation
 - The results of the solo trial are in `docs/TRIAL.md`. The README now lists two problems it found: the Claude desktop app may not have your token, and on Render some commands aren't checked.
 

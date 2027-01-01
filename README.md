@@ -69,8 +69,8 @@ To watch your own agent instead, follow [Connect your agent](docs/SETUP.md#conne
 - **By default, agents carry on if Race Control is down.** You can choose to block them instead.
 - **Only Claude Code, Codex and OpenCode 2 are watched.** Codex support is new: it skips the hooks until each person approves them, and it lets a call through if a hook times out. OpenCode support is newer still: it has been tried with one AI model, on macOS. Cursor and others haven't been tried.
 - **One server.** Restarting it denies any approval that is waiting.
-- **The Claude desktop app may not have your token.** It doesn't always pick it up from the shell profile, and then its sessions aren't watched. Check that they show on the Pit wall. Sessions started from a terminal work.
-- **On Render, some commands aren't checked.** Render's edge blocks some requests before they reach Race Control: 14 of 417 tool calls in my trial. By default the agent carries on.
+- **The Claude desktop app may not have your token** unless it's in the `env` block of `~/.claude/settings.json` (see `docs/SETUP.md`). That setup was checked from the command line only, not in the desktop app. Check that its sessions show on the Pit wall.
+- **On Render, Team Radio notes that contain some shell commands can still be refused.** Hook events now go as base64 so the edge lets them through, but a note is sent by the agent app itself, not by Race Control's hooks, and can still get a 403.
 - **No full week of real use yet.** [My solo trial](docs/TRIAL.md) has to be run again because of those two problems. No other team has tried it yet.
 
 ## More

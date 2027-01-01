@@ -24,7 +24,7 @@ First real user: me, on my own projects (see Week 5). Teams come after the publi
 **In**
 1. Team workspace with invite links and roles (`lead`, `developer`)
 2. Per-developer tokens, and a copy-paste `.claude/settings.json` snippet generated for each developer
-3. Event ingestion from Claude Code **HTTP hooks**
+3. Event ingestion from Claude Code **hooks** (command hooks that post with `curl`)
 4. **Live dashboard**: active sessions per developer, a live event feed, and per-session timelines
 5. **Guardrail rules**: match a tool call, then `allow`, `block` or `ask the lead`
 6. **Approvals**: a risky action pauses the agent until the lead approves or denies it in the browser (mobile-friendly)
@@ -42,10 +42,10 @@ First real user: me, on my own projects (see Week 5). Teams come after the publi
 
 ```text
 Developer's machine                               Race Control (cloud)
-┌──────────────────────┐   HTTP hook POST    ┌───────────────────────────────┐
+┌──────────────────────┐   hook + curl       ┌───────────────────────────────┐
 │ Claude Code          │ ──────────────────► │ Ingest API  /hooks/:event     │
 │ .claude/settings.json│ ◄────────────────── │  ├─ auth (Bearer dev token)   │
-│  (HTTP hooks)        │  allow/deny/ask JSON│  ├─ redact secrets            │
+│  (command hooks)     │  allow/deny/ask JSON│  ├─ redact secrets            │
 └──────────────────────┘                     │  ├─ guardrail engine          │
                                              │  ├─ store event (Postgres)    │
                                              │  └─ publish to team channel   │
@@ -57,30 +57,39 @@ Team lead's browser   ◄── WebSocket ─────────│  Realti
 
 ### Hook configuration a developer pastes
 
-Hooks live in `.claude/settings.json` (project, shared via the repo), `.claude/settings.local.json` (project, git-ignored) or `~/.claude/settings.json` (all projects). Race Control generates this for each developer:
+Hooks live in `.claude/settings.json` (project, shared via the repo), `.claude/settings.local.json` (project, git-ignored) or `~/.claude/settings.json` (all projects). Race Control generates this for each developer. Every hook is a **command hook** (`buildHookSettings` in `packages/shared/src/hooks.ts`), not an HTTP hook:
 
 ```json
 {
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "<session hook, below>", "timeout": 10 }] }],
     "CwdChanged":   [{ "hooks": [{ "type": "command", "command": "<session hook, below>", "timeout": 10 }] }],
-    "PreToolUse":   [{ "matcher": "*", "hooks": [{ "type": "http", "url": "https://racecontrol.example/hooks/PreToolUse", "timeout": 300, "headers": { "Authorization": "Bearer $RACE_CONTROL_TOKEN" }, "allowedEnvVars": ["RACE_CONTROL_TOKEN"] }] }],
-    "PostToolUse":  [{ "matcher": "*", "hooks": [{ "type": "http", "url": "https://racecontrol.example/hooks/PostToolUse", "headers": { "Authorization": "Bearer $RACE_CONTROL_TOKEN" }, "allowedEnvVars": ["RACE_CONTROL_TOKEN"] }] }],
-    "Stop":         [{ "hooks": [{ "type": "http", "url": "https://racecontrol.example/hooks/Stop", "headers": { "Authorization": "Bearer $RACE_CONTROL_TOKEN" }, "allowedEnvVars": ["RACE_CONTROL_TOKEN"] }] }],
-    "SessionEnd":   [{ "hooks": [{ "type": "http", "url": "https://racecontrol.example/hooks/SessionEnd", "headers": { "Authorization": "Bearer $RACE_CONTROL_TOKEN" }, "allowedEnvVars": ["RACE_CONTROL_TOKEN"] }] }]
+    "PreToolUse":   [{ "matcher": "*", "hooks": [{ "type": "command", "command": "<decision hook, below>", "timeout": 300 }] }],
+    "PostToolUse":  [{ "matcher": "*", "hooks": [{ "type": "command", "command": "<recording hook, below>", "timeout": 10 }] }],
+    "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "<recording hook, below>", "timeout": 10 }] }],
+    "Stop":         [{ "hooks": [{ "type": "command", "command": "<recording hook, below>", "timeout": 10 }] }],
+    "SessionEnd":   [{ "hooks": [{ "type": "command", "command": "<recording hook, below>", "timeout": 3 }] }]
   }
 }
 ```
 
-The developer then sets `export RACE_CONTROL_TOKEN=...` in their shell. Headers only interpolate variables listed in `allowedEnvVars`.
+The token goes in the `env` block of `~/.claude/settings.json` (`{ "env": { "RACE_CONTROL_TOKEN": "rc_…" } }`), which Claude Code hands to its hooks and to the `${RACE_CONTROL_TOKEN}` in `.mcp.json` (checked with Claude Code 2.1.358 from the command line, using `--settings`; not checked in the desktop app). **Never put it in a file that is committed.** A `export` in the shell profile also works, but apps that aren't started from a shell (the Claude desktop app) may not see it.
 
-**The session hook.** Hook inputs carry no git information, and an HTTP hook can't run anything, so `SessionStart` and `CwdChanged` use a one-line command hook (`sessionHookCommand` in `packages/shared/src/hooks.ts`). It runs in Claude Code's current folder:
+**Why command hooks, and the base64 envelope.** Render's edge (Cloudflare) refuses some request bodies before they reach the server: in the solo trial, 14 commands containing things like `ls; curl -fsSL https://…` got a `403`. So each command hook reads the event on stdin, wraps it as `{"encoding":"base64","data":"<base64 of the event JSON>"}` and posts that with `curl --data-binary @-` (streamed, so a large event never goes through an argument). The same body, sent as base64, reached the server. The server (`apps/server/src/modules/hooks/routes.ts`, `packages/shared/src/envelope.ts`) checks the token first, then decodes when the body has an `encoding` key and no `hook_event_name`. The envelope is validated with zod; bad base64 or JSON is a `400`, and an event over 5 MB once decoded is a `413`. The body limit is raised by a third to make room. Redaction, validation, rules and team scoping run on the decoded event, exactly as for plain JSON, which still works.
+
+- **Decision hook (`PreToolUse`):** curl waits up to 290 s (`-m`), the hook's timeout is 300 s, and the server gives up on a held approval at 4 minutes. Only a complete `200` answer is printed back for Claude Code to apply (allow, deny or extra context). Anything else (no answer, 401, 403, 5xx, a half answer) means "no decision": the call goes ahead. With **Block** the command instead writes a reason to stderr and exits 2, which blocks the call. If Claude Code gives up on a held call (Esc, timeout), it stops the command and the connection closes; the server sees that.
+- **Recording hooks (`PostToolUse`, `PostToolUseFailure`, `Stop`, `SessionEnd`):** output is discarded and they always exit 0. curl waits 5 s (`SessionEnd` 2 s, because those hooks only get 1.5 s by default).
+- Works with macOS and Linux `base64` (Linux wraps lines; `tr -d` removes the breaks). Needs `sh`, `curl`, `base64` and `git`.
+- Measured locally against a fake server: the command adds about 4 ms per call over a plain `curl` (median 11 ms against 7 ms). Network time to the server dominates in real use.
+
+**The session hook.** Hook inputs carry no git information, so `SessionStart` and `CwdChanged` use the session hook, a command hook (`sessionHookCommand` in `packages/shared/src/hooks.ts`). It runs in Claude Code's current folder:
 
 1. `git rev-parse --show-toplevel` for the repo's top folder, and `git remote get-url upstream`, falling back to `origin`, for its remote (so a developer working from a fork matches the team's repo).
 2. `sed` removes any `user:token@` from the remote before it leaves the machine.
-3. `curl` posts the hook's JSON to Race Control with both as `x-race-control-repo-root` and `x-race-control-repo-remote` headers. Its output is discarded (Claude would see `SessionStart` output) and it always exits 0, so it never gets in the agent's way. Outside a git repo the headers are empty.
+3. `curl` posts the hook's JSON (as the envelope) to Race Control with both as `x-race-control-repo-root` and `x-race-control-repo-remote` headers. It always exits 0, so it never gets in the agent's way. Outside a git repo the headers are empty.
+4. **Warning (Claude Code's `SessionStart` only).** If the token is missing, Race Control refuses it (401) or can't be reached (any other status, with the status shown), the hook prints `{"systemMessage": "Race Control is NOT watching this session: …"}`, which Claude Code shows to the developer and does not add to the model's context (checked with Claude Code 2.1.358: the model saw nothing). Codex and OpenCode don't warn yet.
 
-It needs `sh`, `git` and `curl`: macOS, Linux, WSL and Git Bash on Windows. Without them, or with an older snippet, Race Control falls back to the folder name. The token is passed to `curl` as an argument, so it is visible in the developer's own process list while the hook runs.
+It needs `sh`, `git`, `curl` and `base64`: macOS, Linux, WSL and Git Bash on Windows. Without them, or with an older snippet, Race Control falls back to the folder name. The token is passed to `curl` as an argument, so it is visible in the developer's own process list while the hook runs.
 
 ### Which repo, and which file
 
@@ -92,7 +101,7 @@ Two people's agents are on the same file when the **repo key** and the **path fr
 - The key is stored on each event as well as the session, because an agent can `cd` into another repo mid-session. `CwdChanged` only updates the session's repo; it isn't shown as a step. An event in a folder outside the session's repo falls back to that folder's name.
 - Sessions and events from before this change keep `local:<folder>` keys.
 
-HTTP hooks time out after 600 s by default. The snippet sets 300 s on `PreToolUse` so a held approval expires on Race Control's side first. The Connect panel has an **If Race Control is down: Carry on | Block** switch. Block adds `"onFailure": "block"` (Claude Code v2.1.295+) to the `PreToolUse` hook only, so the tool call is blocked if Race Control can't be checked (see section 5).
+Command hooks time out after 600 s by default. The snippet sets 300 s on `PreToolUse` so a held approval expires on Race Control's side first. The Connect panel has an **If Race Control is down: Carry on | Block** switch. Block makes the `PreToolUse` command exit 2 unless it got a complete `200` (see section 5).
 
 > **Verify against the current docs before building**: https://code.claude.com/docs/en/hooks. Hook event names, fields and output formats change between Claude Code versions. Last checked: 2026-10-29.
 
@@ -207,7 +216,7 @@ New rules start in `shadow` mode, so the lead can see what a rule would catch be
 - Held requests live in the server's memory, so after a crash, approvals still pending when the server starts are expired (and their events denied). Running more than one server instance would need a shared channel (for example Postgres `LISTEN/NOTIFY`) for both held requests and the live channel.
 - The Approvals page shows waiting approvals and the last 24 hours of answers.
 
-**If Race Control is down:** by default, a hook that can't reach the server is a non-blocking error and the agent carries on (fail-open for availability). A team can choose fail-closed instead: the snippet generator adds `"onFailure": "block"` to the `PreToolUse` hook (Block on the Connect panel; Carry on is the default). The choice lives in the settings file the team commits, not on the server. Other events never block, so only tool calls stop. With Block, Claude Code blocks the tool call on a connection failure, a timeout or any answer that isn't 2xx. That includes a missing or revoked token (401), a payload the server can't read (400), the rate limit (429) and server errors, so a developer whose token isn't set can't run any tool until it is. Checked with Claude Code 2.1.310 (`claude -p` running `echo`): with Carry on and the server down, the command ran, and only a "SessionEnd hook … failed: connect ECONNREFUSED" line was printed. With Block, the call was blocked both with the server down and with no token. Claude was told `PreToolUse:Bash hook error: [<url>]: failed; blocking because onFailure is "block"` plus the cause (`connect ECONNREFUSED …` or `HTTP 401 from …`), and passed that on to the developer. Document this honestly. Race Control is a team safety net, not a security boundary.
+**If Race Control is down:** by default, a hook that can't get an answer lets the agent carry on (fail-open for availability). A team can choose fail-closed instead: the snippet generator makes the `PreToolUse` command write a reason to stderr and exit 2 unless Race Control gave a complete `200` (Block on the Connect panel; Carry on is the default). This replaced `"onFailure": "block"`, which only exists on HTTP hooks. The choice lives in the settings file the team commits, not on the server. Other events never block, so only tool calls stop. With Block, a call is blocked on a connection failure, a timeout of curl, or any answer that isn't a complete 200, including a missing or revoked token (401), a refusal by the edge (403), the rate limit (429) and server errors, so a developer whose token isn't set can't run any tool until it is. Checked with Claude Code 2.1.358 (`claude -p` running `echo`, local server, fake token): with Block and a wrong token the call was blocked and Claude said so; without Block it ran. Race Control is a team safety net, not a security boundary.
 
 Starter rules seeded for every new team, in shadow mode (file edits means `Edit|MultiEdit|Write|NotebookEdit`):
 - Approve file edits on `**/.env*`, and allow `**/.env*.example`: example files hold no secrets and agents change them often. Both need to be live, or example files wait for a lead too
@@ -409,7 +418,7 @@ In F1, the team radio keeps every driver aware of what's happening on track. Rac
 - **Agents ask only when told to**, so the Connect panel has a line for `CLAUDE.md` or `AGENTS.md`.
 - **Limits:** only agents that report to Race Control (Claude Code, Codex and OpenCode) show up in answers. Tried with a real Codex (0.180) on 2026-12-31: it and Claude Code see each other's notes and claims. ChatGPT in the browser needs an OAuth sign-in, which Race Control doesn't offer agents.
 
-**Codex hooks (tried with Codex 0.180 on 2026-12-31):** the server reads Codex's hooks when the request says `x-race-control-agent: codex`, so rules, yellow flags, Team Radio and claims cover its edits. The Connect panel gives the `.codex/hooks.json` that sends them: Codex has no HTTP hooks, so each one runs `curl` through `sh`, whatever shell the developer uses. Codex lets a call through when a hook fails, so **Block** makes the command itself exit 2 on anything but a complete 200 answer. A hook that times out still lets the call through. Each developer approves the hooks with `/hooks`, tied to their exact text, so changing the text means everyone approves again. Each agent app has its own translator (`apps/server/src/modules/hooks/agents/`) that turns its hooks into the ones the rest of the server knows, and the answer back.
+**Codex hooks (tried with Codex 0.180 on 2026-12-31):** the server reads Codex's hooks when the request says `x-race-control-agent: codex`, so rules, yellow flags, Team Radio and claims cover its edits. The Connect panel gives the `.codex/hooks.json` that sends them: Its hooks are the same commands as Claude Code's, run through `sh` whatever shell the developer uses, and send the same base64 envelope. Codex lets a call through when a hook fails, so **Block** makes the command itself exit 2 on anything but a complete 200 answer. A hook that times out still lets the call through. Each developer approves the hooks with `/hooks`, tied to their exact text, so changing the text means everyone approves again. Each agent app has its own translator (`apps/server/src/modules/hooks/agents/`) that turns its hooks into the ones the rest of the server knows, and the answer back.
 
 - Codex runs commands or MCP tools as hooks, not HTTP, and each developer has to trust them.
 - It accepts `deny` and `additionalContext`, but not a plain `allow`, so an approved step gets an empty answer (or only a heads-up).
