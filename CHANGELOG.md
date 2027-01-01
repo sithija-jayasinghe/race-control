@@ -5,11 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+Codex and OpenCode join Claude Code on the Pit wall.
+
 **To use it with Codex or OpenCode:** pick your app in **Connect your agent** in Settings and follow the steps. If you use Claude Code, your settings stay the same.
 
 ### Added
 - **Codex shows up on the Pit wall.** Your rules, approvals, yellow flags, Team Radio and claims now cover its edits and commands, next to Claude Code's.
-- The Connect panel has a switch between Claude Code, Codex and OpenCode, and shows which of yours are connected. For Codex it gives a `.codex/hooks.json` you can commit. Each person approves the hooks once with `/hooks` in Codex; until then Codex skips them.
+- The Connect panel has a switch between Claude Code, Codex and OpenCode, and shows which of yours are connected. For Codex it gives a `.codex/hooks.json` you can commit. Each person approves the hooks once with `/hooks` in Codex; until then Codex skips them. This was tried with a real Codex on a local server, not on the live site yet.
 - **OpenCode 2 shows up on the Pit wall too**, with the same rules, approvals, yellow flags, Team Radio and claims. The Connect panel gives a plugin file you can commit, and two commands that hand OpenCode your token. Tried on the live site with OpenCode 2.7.0 and a real AI model, on macOS.
 
 ### Changed
@@ -200,7 +204,8 @@ The first version: a live view of a team's Claude Code agents, rules that stop o
 - Meant for one server: live updates and waiting approvals are kept in its memory, so a restart ends any approval that's waiting.
 - On Render's free plan, expect it to suit a handful of active developers. Beyond that, use a paid plan.
 
-[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/sithija-jayasinghe/race-control/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/sithija-jayasinghe/race-control/compare/v0.6.0...v0.6.1
